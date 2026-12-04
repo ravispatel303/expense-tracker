@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { formatCurrency } from '../../lib/format';
 import { foldCategories, rowKey, type CategoryTotal } from '../../lib/stats';
@@ -5,41 +6,48 @@ import { CategoryIcon } from '../CategoryIcon';
 
 interface CategoryBreakdownProps {
   rows: CategoryTotal[];
-  /** Key of the selected row (see rowKey), or null when nothing is selected. */
-  selectedKey?: string | null;
-  /** Called with the clicked row, or null when the selected row is clicked again. */
-  onSelect?: (row: CategoryTotal | null) => void;
+  /** Keys of the selected rows (see rowKey). Empty when nothing is selected. */
+  selectedKeys?: string[];
+  /** Called with the clicked row to add it to, or remove it from, the selection. */
+  onToggle?: (row: CategoryTotal) => void;
 }
 
 /**
  * Ranked horizontal bars. Bars share one colour; the pastel icon carries category identity.
- * Each row is a toggle button that filters the spending chart to that category.
+ * Each row is a toggle button; selected rows are combined on the spending chart.
  */
-export function CategoryBreakdown({ rows, selectedKey = null, onSelect }: CategoryBreakdownProps) {
+export function CategoryBreakdown({ rows, selectedKeys = [], onToggle }: CategoryBreakdownProps) {
   const folded = foldCategories(rows);
   const max = Math.max(...folded.map((r) => r.total), 0);
   return (
     <ul className="-mx-2 flex flex-col gap-1">
       {folded.map((r) => {
         const key = rowKey(r);
-        const selected = key === selectedKey;
-        const dimmed = selectedKey !== null && !selected;
+        const selected = selectedKeys.includes(key);
+        const dimmed = selectedKeys.length > 0 && !selected;
         return (
           <li key={key}>
             <button
               type="button"
               aria-pressed={selected}
               aria-label={`${r.name}, ${formatCurrency(r.total)}, ${Math.round(r.share * 100)}%. ${
-                selected ? 'Showing on chart. Click to show all.' : 'Show on chart.'
+                selected ? 'Shown on chart. Click to remove.' : 'Add to chart.'
               }`}
-              onClick={() => onSelect?.(selected ? null : r)}
+              onClick={() => onToggle?.(r)}
               className={cn(
                 'flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition',
                 selected ? 'bg-primary-soft' : 'hover:bg-surface-muted',
                 dimmed && 'opacity-50 hover:opacity-100',
               )}
             >
-              <CategoryIcon icon={r.icon} color={r.color} size="sm" />
+              <span className="relative">
+                <CategoryIcon icon={r.icon} color={r.color} size="sm" />
+                {selected && (
+                  <span className="bg-primary text-on-primary ring-surface absolute -top-1 -right-1 grid size-4 place-items-center rounded-full ring-2">
+                    <Check className="size-3" strokeWidth={3} />
+                  </span>
+                )}
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2 text-sm">
                   <span className="truncate font-medium">{r.name}</span>

@@ -12,26 +12,24 @@ const rows: CategoryTotal[] = [
     icon: 'home',
     total: 1850,
     count: 1,
-    share: 0.9,
+    share: 0.8,
   },
-  { categoryId: 'food', name: 'Food', color: 'peach', icon: 'utensils', total: 200, count: 4, share: 0.1 },
+  { categoryId: 'food', name: 'Food', color: 'peach', icon: 'utensils', total: 300, count: 4, share: 0.13 },
+  { categoryId: 'fun', name: 'Fun', color: 'sky', icon: 'film', total: 150, count: 2, share: 0.07 },
 ];
 
 describe('CategoryBreakdown', () => {
-  it('selects a category when clicked', async () => {
-    const onSelect = vi.fn();
-    render(<CategoryBreakdown rows={rows} onSelect={onSelect} />);
+  it('reports the clicked row so it can be toggled', async () => {
+    const onToggle = vi.fn();
+    render(<CategoryBreakdown rows={rows} onToggle={onToggle} />);
     await userEvent.click(screen.getByRole('button', { name: /^Housing/ }));
-    expect(onSelect).toHaveBeenCalledWith(rows[0]);
+    expect(onToggle).toHaveBeenCalledWith(rows[0]);
   });
 
-  it('marks the selected row and clears it when clicked again', async () => {
-    const onSelect = vi.fn();
-    render(<CategoryBreakdown rows={rows} selectedKey="housing" onSelect={onSelect} />);
-    const housing = screen.getByRole('button', { name: /^Housing/ });
-    expect(housing).toHaveAttribute('aria-pressed', 'true');
+  it('marks several selected rows at once', () => {
+    render(<CategoryBreakdown rows={rows} selectedKeys={['housing', 'fun']} />);
+    expect(screen.getByRole('button', { name: /^Housing/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Fun/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /^Food/ })).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(housing);
-    expect(onSelect).toHaveBeenCalledWith(null);
   });
 });
