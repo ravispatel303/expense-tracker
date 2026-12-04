@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatCurrency } from '../../lib/format';
 import { parseISODate } from '../../lib/dates';
+import { dayTicks } from '../../lib/chartTicks';
 import type { DailyTotal } from '../../lib/stats';
 
 const compactCurrency = new Intl.NumberFormat('en-US', {
@@ -29,27 +31,41 @@ function ChartTooltip({ active, payload }: TooltipProps) {
   );
 }
 
+const Y_AXIS_WIDTH = 52;
+
 /** Daily spending for one month: a single series, so the card title names it and no legend is needed. */
 export function SpendingChart({ data }: { data: DailyTotal[] }) {
   const total = data.reduce((s, d) => s + d.total, 0);
+  // Width of the plot area, measured so we know whether every day label fits.
+  const [plotWidth, setPlotWidth] = useState(0);
+  const ticks = dayTicks(data.length, plotWidth - Y_AXIS_WIDTH);
+
+  if (total === 0) {
+    return (
+      <p className="border-border bg-surface-muted/50 text-text-muted grid h-56 place-items-center rounded-xl border border-dashed text-sm">
+        No spending this month yet.
+      </p>
+    );
+  }
+
   return (
     <figure className="m-0">
       <div className="h-56" role="img" aria-label={`Daily spending chart, ${formatCurrency(total)} in total`}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" onResize={(width) => setPlotWidth(width)}>
           <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -8 }} barCategoryGap={2}>
             <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
             <XAxis
               dataKey="day"
               tickLine={false}
               axisLine={false}
-              interval="preserveStartEnd"
-              minTickGap={12}
-              tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
+              ticks={ticks}
+              interval={0}
+              tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
             />
             <YAxis
               tickLine={false}
               axisLine={false}
-              width={52}
+              width={Y_AXIS_WIDTH}
               allowDecimals={false}
               tickFormatter={(v: number) => compactCurrency.format(v)}
               tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
