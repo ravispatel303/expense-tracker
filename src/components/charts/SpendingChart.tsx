@@ -34,7 +34,18 @@ function ChartTooltip({ active, payload }: TooltipProps) {
 const Y_AXIS_WIDTH = 52;
 
 /** Daily spending for one month: a single series, so the card title names it and no legend is needed. */
-export function SpendingChart({ data }: { data: DailyTotal[] }) {
+interface SpendingChartProps {
+  data: DailyTotal[];
+  /** What the chart shows, for screen readers, e.g. "Housing". Defaults to all spending. */
+  label?: string;
+  emptyMessage?: string;
+}
+
+export function SpendingChart({
+  data,
+  label = 'all categories',
+  emptyMessage = 'No spending this month yet.',
+}: SpendingChartProps) {
   const total = data.reduce((s, d) => s + d.total, 0);
   // Width of the plot area, measured so we know whether every day label fits.
   const [plotWidth, setPlotWidth] = useState(0);
@@ -43,14 +54,18 @@ export function SpendingChart({ data }: { data: DailyTotal[] }) {
   if (total === 0) {
     return (
       <p className="border-border bg-surface-muted/50 text-text-muted grid h-56 place-items-center rounded-xl border border-dashed text-sm">
-        No spending this month yet.
+        {emptyMessage}
       </p>
     );
   }
 
   return (
     <figure className="m-0">
-      <div className="h-56" role="img" aria-label={`Daily spending chart, ${formatCurrency(total)} in total`}>
+      <div
+        className="h-56"
+        role="img"
+        aria-label={`Daily spending chart for ${label}, ${formatCurrency(total)} in total`}
+      >
         <ResponsiveContainer width="100%" height="100%" onResize={(width) => setPlotWidth(width)}>
           <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -8 }} barCategoryGap={2}>
             <CartesianGrid vertical={false} stroke="var(--chart-grid)" />

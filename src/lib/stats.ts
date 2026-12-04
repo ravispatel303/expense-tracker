@@ -12,6 +12,8 @@ export interface CategoryTotal {
   count: number;
   /** Share of the month's total, 0–1. */
   share: number;
+  /** For a folded "Other" row: the category keys it contains. */
+  members?: (string | null)[];
 }
 
 export interface DailyTotal {
@@ -46,6 +48,28 @@ export interface MonthSummary {
   budgetLeft: number;
 }
 
+/**
+ * The category an expense counts toward: its category id, or null when it has none
+ * or its category was deleted (shown as "Uncategorized").
+ */
+export function categoryKeyOf(e: Expense, known: { has: (id: string) => boolean }): string | null {
+  return e.category_id && known.has(e.category_id) ? e.category_id : null;
+}
+
+/** Expenses belonging to any of the given category keys (null = Uncategorized). */
+export function filterByCategories(
+  expenses: Expense[],
+  keys: (string | null)[],
+  categories: Category[],
+): Expense[] {
+  const known = new Set(categories.map((c) => c.id));
+  const wanted = new Set(keys);
+  return expenses.filter((e) => wanted.has(categoryKeyOf(e, known)));
+}
+
+/** Stable identifier for a breakdown row, usable as a React key or selection id. */
+export const rowKey = (row: CategoryTotal) => row.categoryId ?? '__none';
+
 /** Spending at or above this share of a budget is a warning. */
 export const BUDGET_WARNING_RATIO = 0.8;
 
@@ -74,7 +98,7 @@ export function summarizeMonth(
     const cents = Math.round(e.amount * 100);
     totalCents += cents;
     // Expenses whose category was deleted count as uncategorized.
-    const key = e.category_id && catById.has(e.category_id) ? e.category_id : null;
+    const key = categoryKeyOf(e, catById);
     const entry = perCategory.get(key) ?? { cents: 0, count: 0 };
     entry.cents += cents;
     entry.count += 1;
@@ -182,6 +206,7 @@ export function foldCategories(rows: CategoryTotal[], max = MAX_CATEGORY_ROWS): 
       total: tail.reduce((s, r) => s + r.total, 0),
       count: tail.reduce((s, r) => s + r.count, 0),
       share: tail.reduce((s, r) => s + r.share, 0),
+      members: tail.map((r) => r.categoryId),
     },
   ];
 }
