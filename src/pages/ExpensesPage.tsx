@@ -1,5 +1,6 @@
-import { Plus, Receipt, Search } from 'lucide-react';
+import { CalendarDays, Plus, Receipt, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { ExpenseRow } from '../components/expenses/ExpenseRow';
 import { useExpenseDialog } from '../components/expenses/useExpenseDialog';
 import { MonthPicker } from '../components/MonthPicker';
@@ -10,17 +11,39 @@ import { fieldClass } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { useCategories, useMonthExpenses } from '../hooks/queries';
 import { useMonthParam } from '../hooks/useMonthParam';
-import { formatDayHeading } from '../lib/dates';
+import { formatDayHeading, monthRange, parseISODate } from '../lib/dates';
 import { formatCurrency } from '../lib/format';
 import { groupByDay, roundMoney } from '../lib/stats';
 
 const UNCATEGORIZED = '__none';
 
+const formatLongDay = (iso: string) =>
+  new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(
+    parseISODate(iso),
+  );
+
 export function ExpensesPage() {
   const dialog = useExpenseDialog();
   const [month, setMonth] = useMonthParam();
+  const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
+  // Links from the dashboard can preselect a category (?category=) and a single day (?day=).
+  const [categoryFilter, setCategoryFilter] = useState(() => params.get('category') ?? '');
+  const range = monthRange(month);
+  const rawDay = params.get('day');
+  const day =
+    rawDay && /^\d{4}-\d{2}-\d{2}$/.test(rawDay) && rawDay >= range.start && rawDay <= range.end
+      ? rawDay
+      : null;
+  const clearDay = () =>
+    setParams(
+      (p) => {
+        const copy = new URLSearchParams(p);
+        copy.delete('day');
+        return copy;
+      },
+      { replace: true },
+    );
 
   const categories = useCategories();
   const expenses = useMonthExpenses(month);
@@ -29,6 +52,7 @@ export function ExpensesPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (expenses.data ?? []).filter((e) => {
+      if (day && e.spent_on !== day) return false;
       const cat = e.category_id ? catById.get(e.category_id) : undefined;
       if (categoryFilter === UNCATEGORIZED && cat) return false;
       if (categoryFilter && categoryFilter !== UNCATEGORIZED && e.category_id !== categoryFilter)
@@ -40,11 +64,11 @@ export function ExpensesPage() {
         e.amount.toFixed(2).includes(q)
       );
     });
-  }, [expenses.data, catById, query, categoryFilter]);
+  }, [expenses.data, catById, query, categoryFilter, day]);
 
   const groups = groupByDay(filtered);
   const total = roundMoney(filtered.reduce((s, e) => s + e.amount, 0));
-  const isFiltering = Boolean(query.trim() || categoryFilter);
+  const isFiltering = Boolean(query.trim() || categoryFilter || day);
   const loading = expenses.isPending || categories.isPending;
 
   return (
@@ -91,6 +115,28 @@ export function ExpensesPage() {
         </div>
       </div>
 
+      {day && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={clearDay}
+            aria-label={`Showing ${formatLongDay(day)} only. Show the whole month`}
+            className="bg-primary-soft text-primary inline-flex items-center gap-2 rounded-full py-1.5 pr-2.5 pl-3 text-sm font-medium transition hover:opacity-80"
+          >
+            <CalendarDays className="size-4" />
+            {formatLongDay(day)}
+            <X className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={clearDay}
+            className="text-primary px-1 text-sm font-semibold hover:underline"
+          >
+            Show whole month
+          </button>
+        </div>
+      )}
+
       {expenses.error && <ErrorState message={expenses.error.message} />}
 
       <Card className="p-3 sm:p-4">
@@ -102,7 +148,15 @@ export function ExpensesPage() {
           </div>
         ) : groups.length === 0 ? (
           isFiltering ? (
-            <EmptyState icon={Search} title="No matches" message="Try a different search or category." />
+            <EmptyState
+              icon={Search}
+              title="No matches"
+              message={
+                day
+                  ? 'No expenses match on this day. Try another category or show the whole month.'
+                  : 'Try a different search or category.'
+              }
+            />
           ) : (
             <EmptyState
               icon={Receipt}

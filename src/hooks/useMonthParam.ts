@@ -18,6 +18,8 @@ export function useMonthParam(): [Date, (month: Date) => void] {
       setParams(
         (p) => {
           const copy = new URLSearchParams(p);
+          // A specific day (?day=) only makes sense inside its own month.
+          copy.delete('day');
           if (isSameMonth(next, startOfCurrentMonth())) copy.delete('month');
           else copy.set('month', monthKey(next));
           return copy;
