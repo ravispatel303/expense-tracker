@@ -73,18 +73,21 @@ export function DashboardPage() {
   const dialog = useExpenseDialog();
   const [month, setMonthParam] = useMonthParam();
   const now = useNow();
-  // Category picked in "By category"; the daily chart then shows only that category.
-  const [selected, setSelected] = useState<CategoryTotal | null>(null);
+  // Categories picked in "By category"; the daily chart then shows only their combined spending.
+  const [selected, setSelected] = useState<CategoryTotal[]>([]);
   const chartRef = useRef<HTMLDivElement>(null);
-  const selectCategory = (row: CategoryTotal | null) => {
-    setSelected(row);
+  const toggleCategory = (row: CategoryTotal) => {
+    const key = rowKey(row);
+    const adding = !selected.some((r) => rowKey(r) === key);
+    setSelected(adding ? [...selected, row] : selected.filter((r) => rowKey(r) !== key));
     // On narrow screens the list sits below the chart, so bring the chart into view.
-    if (row && window.matchMedia?.('(max-width: 1023px)').matches) {
+    if (adding && window.matchMedia?.('(max-width: 1023px)').matches) {
       chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   };
+  const clearSelection = () => setSelected([]);
   const setMonth = (next: Date) => {
-    setSelected(null);
+    clearSelection();
     setMonthParam(next);
   };
 
@@ -103,18 +106,23 @@ export function DashboardPage() {
   const monthQuery = current ? '' : `?month=${monthKey(month)}`;
   const hasBudgets = summary.budgets.length > 0;
 
-  const chartDaily = selected
+  const filtering = selected.length > 0;
+  const chartDaily = filtering
     ? summarizeMonth(
         month,
         filterByCategories(
           expenses.data ?? [],
-          selected.members ?? [selected.categoryId],
+          selected.flatMap((r) => r.members ?? [r.categoryId]),
           categories.data ?? [],
         ),
         categories.data ?? [],
       ).daily
     : summary.daily;
   const chartTotal = chartDaily.reduce((s, d) => s + d.total, 0);
+  // Show each chip with this month's up-to-date total.
+  const currentTotal = (row: CategoryTotal) =>
+    summary.byCategory.find((c) => rowKey(c) === rowKey(row))?.total ?? row.total;
+  const selectedNames = selected.map((r) => r.name).join(', ');
 
   return (
     <div className="flex flex-col gap-6">
@@ -183,28 +191,51 @@ export function DashboardPage() {
         <Card className="scroll-mt-24 lg:col-span-2" ref={chartRef}>
           <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold">Spending per day</h2>
-            {selected && (
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                aria-label={`Showing ${selected.name} only. Show all categories`}
-                className="bg-primary-soft text-primary inline-flex items-center gap-2 rounded-full py-1 pr-2 pl-1 text-sm font-medium transition hover:opacity-80"
-              >
-                <CategoryIcon icon={selected.icon} color={selected.color} size="xs" />
-                {selected.name}
-                <span className="text-text-muted tabular-nums">{formatCurrency(chartTotal)}</span>
-                <X className="size-4" />
-              </button>
+            {filtering && (
+              <p className="text-text-muted text-sm">
+                {selected.length === 1 ? 'Total' : `${selected.length} categories`}{' '}
+                <span className="text-text font-semibold tabular-nums">{formatCurrency(chartTotal)}</span>
+              </p>
             )}
           </div>
+          {filtering && (
+            <ul aria-label="Categories shown on the chart" className="mt-2 flex flex-wrap items-center gap-2">
+              {selected.map((r) => (
+                <li key={rowKey(r)}>
+                  <button
+                    type="button"
+                    onClick={() => toggleCategory(r)}
+                    aria-label={`Remove ${r.name} from the chart`}
+                    className="bg-primary-soft text-primary inline-flex items-center gap-2 rounded-full py-1 pr-2 pl-1 text-sm font-medium transition hover:opacity-80"
+                  >
+                    <CategoryIcon icon={r.icon} color={r.color} size="xs" />
+                    {r.name}
+                    <span className="text-text-muted tabular-nums">{formatCurrency(currentTotal(r))}</span>
+                    <X className="size-4" />
+                  </button>
+                </li>
+              ))}
+              {selected.length > 1 && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={clearSelection}
+                    className="text-primary rounded-full px-2 py-1 text-sm font-semibold hover:underline"
+                  >
+                    Clear all
+                  </button>
+                </li>
+              )}
+            </ul>
+          )}
           <div className="mt-4">
             {loading ? (
               <Skeleton className="h-56 w-full" />
             ) : (
               <SpendingChart
                 data={chartDaily}
-                label={selected?.name}
-                emptyMessage={selected ? `No ${selected.name} spending this month.` : undefined}
+                label={filtering ? selectedNames : undefined}
+                emptyMessage={filtering ? `No ${selectedNames} spending this month.` : undefined}
               />
             )}
           </div>
@@ -212,7 +243,9 @@ export function DashboardPage() {
         <Card>
           <h2 className="font-semibold">By category</h2>
           {summary.byCategory.length > 0 && (
-            <p className="text-text-muted mt-0.5 text-xs">Click a category to see it on the chart.</p>
+            <p className="text-text-muted mt-0.5 text-xs">
+              Click categories to show them on the chart. Pick more than one to combine them.
+            </p>
           )}
           <div className="mt-4">
             {loading ? (
@@ -220,8 +253,8 @@ export function DashboardPage() {
             ) : summary.byCategory.length ? (
               <CategoryBreakdown
                 rows={summary.byCategory}
-                selectedKey={selected ? rowKey(selected) : null}
-                onSelect={selectCategory}
+                selectedKeys={selected.map(rowKey)}
+                onToggle={toggleCategory}
               />
             ) : (
               <p className="text-text-muted grid h-56 place-items-center text-center text-sm">

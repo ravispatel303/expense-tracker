@@ -50,3 +50,11 @@ describe('foldCategories', () => {
     expect(rowKey(folded[0])).toBe('housing');
   });
 });
+
+describe('combining several categories', () => {
+  it('adds up the selected categories day by day', () => {
+    const picked = filterByCategories(expenses, ['housing', 'food'], categories);
+    const daily = summarizeMonth(new Date(2026, 10, 1), picked, categories).daily;
+    expect(daily[4].total).toBe(1910); // Nov 5: 1850 + 50 housing + 10 food
+  });
+});
