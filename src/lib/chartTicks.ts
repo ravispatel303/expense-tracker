@@ -12,3 +12,19 @@ export function dayTicks(daysInMonth: number, plotWidth: number): number[] {
   const fixed = [1, 5, 10, 15, 20, 25].filter((d) => d < daysInMonth - 2);
   return [...fixed, daysInMonth];
 }
+
+/** Layout of the daily spending chart, shared by the chart and the click-to-day maths. */
+export const Y_AXIS_WIDTH = 52;
+export const CHART_MARGIN = { top: 8, right: 4, bottom: 0, left: -8 };
+
+/**
+ * Which day column (0-based) a click at `x` px falls in, for a chart `width` px wide.
+ * Returns null for clicks on the y-axis or outside the plot.
+ */
+export function dayIndexAt(x: number, width: number, days: number): number | null {
+  const plotLeft = CHART_MARGIN.left + Y_AXIS_WIDTH;
+  const plotWidth = width - plotLeft - CHART_MARGIN.right;
+  if (days <= 0 || plotWidth <= 0) return null;
+  const index = Math.floor(((x - plotLeft) / plotWidth) * days);
+  return index >= 0 && index < days ? index : null;
+}

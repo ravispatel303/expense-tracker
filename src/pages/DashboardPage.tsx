@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { displayNameOf, useAuth } from '../auth/useAuth';
 import { BudgetBar } from '../components/charts/BudgetBar';
 import { CategoryBreakdown } from '../components/charts/CategoryBreakdown';
@@ -76,6 +76,7 @@ export function DashboardPage() {
   // Categories picked in "By category"; the daily chart then shows only their combined spending.
   const [selected, setSelected] = useState<CategoryTotal[]>([]);
   const chartRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
   const toggleCategory = (row: CategoryTotal) => {
     const key = rowKey(row);
     const adding = !selected.some((r) => rowKey(r) === key);
@@ -123,6 +124,15 @@ export function DashboardPage() {
   const currentTotal = (row: CategoryTotal) =>
     summary.byCategory.find((c) => rowKey(c) === rowKey(row))?.total ?? row.total;
   const selectedNames = selected.map((r) => r.name).join(', ');
+
+  // Clicking a day on the chart opens the Expenses page for that day. When exactly one
+  // category is selected, it carries over as the Expenses page's category filter.
+  const openDay = (date: string) => {
+    const query = new URLSearchParams({ month: monthKey(month), day: date });
+    const single = selected.length === 1 ? rowKey(selected[0]) : null;
+    if (single && single !== '__other') query.set('category', single);
+    navigate(`/expenses?${query}`);
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -235,6 +245,7 @@ export function DashboardPage() {
               <SpendingChart
                 data={chartDaily}
                 label={filtering ? selectedNames : undefined}
+                onDayClick={openDay}
                 emptyMessage={filtering ? `No ${selectedNames} spending this month.` : undefined}
               />
             )}
