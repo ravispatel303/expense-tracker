@@ -6,9 +6,10 @@ import {
   TrendingDown,
   TrendingUp,
   Wallet,
+  X,
   type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { displayNameOf, useAuth } from '../auth/useAuth';
 import { BudgetBar } from '../components/charts/BudgetBar';
@@ -26,7 +27,8 @@ import { useNow } from '../hooks/useNow';
 import { cn } from '../lib/cn';
 import { isSameMonth, monthKey } from '../lib/dates';
 import { formatCurrency, greeting } from '../lib/format';
-import { percentChange, summarizeMonth } from '../lib/stats';
+import { CategoryIcon } from '../components/CategoryIcon';
+import { filterByCategories, percentChange, rowKey, summarizeMonth, type CategoryTotal } from '../lib/stats';
 
 interface StatProps {
   label: string;
@@ -69,8 +71,22 @@ function Change({ value }: { value: number | null }) {
 export function DashboardPage() {
   const { user } = useAuth();
   const dialog = useExpenseDialog();
-  const [month, setMonth] = useMonthParam();
+  const [month, setMonthParam] = useMonthParam();
   const now = useNow();
+  // Category picked in "By category"; the daily chart then shows only that category.
+  const [selected, setSelected] = useState<CategoryTotal | null>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const selectCategory = (row: CategoryTotal | null) => {
+    setSelected(row);
+    // On narrow screens the list sits below the chart, so bring the chart into view.
+    if (row && window.matchMedia?.('(max-width: 1023px)').matches) {
+      chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+  const setMonth = (next: Date) => {
+    setSelected(null);
+    setMonthParam(next);
+  };
 
   const categories = useCategories();
   const expenses = useMonthExpenses(month);
@@ -86,6 +102,19 @@ export function DashboardPage() {
   const current = isSameMonth(month, now);
   const monthQuery = current ? '' : `?month=${monthKey(month)}`;
   const hasBudgets = summary.budgets.length > 0;
+
+  const chartDaily = selected
+    ? summarizeMonth(
+        month,
+        filterByCategories(
+          expenses.data ?? [],
+          selected.members ?? [selected.categoryId],
+          categories.data ?? [],
+        ),
+        categories.data ?? [],
+      ).daily
+    : summary.daily;
+  const chartTotal = chartDaily.reduce((s, d) => s + d.total, 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -151,19 +180,49 @@ export function DashboardPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <h2 className="font-semibold">Spending per day</h2>
+        <Card className="scroll-mt-24 lg:col-span-2" ref={chartRef}>
+          <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">Spending per day</h2>
+            {selected && (
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                aria-label={`Showing ${selected.name} only. Show all categories`}
+                className="bg-primary-soft text-primary inline-flex items-center gap-2 rounded-full py-1 pr-2 pl-1 text-sm font-medium transition hover:opacity-80"
+              >
+                <CategoryIcon icon={selected.icon} color={selected.color} size="xs" />
+                {selected.name}
+                <span className="text-text-muted tabular-nums">{formatCurrency(chartTotal)}</span>
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
           <div className="mt-4">
-            {loading ? <Skeleton className="h-56 w-full" /> : <SpendingChart data={summary.daily} />}
+            {loading ? (
+              <Skeleton className="h-56 w-full" />
+            ) : (
+              <SpendingChart
+                data={chartDaily}
+                label={selected?.name}
+                emptyMessage={selected ? `No ${selected.name} spending this month.` : undefined}
+              />
+            )}
           </div>
         </Card>
         <Card>
           <h2 className="font-semibold">By category</h2>
+          {summary.byCategory.length > 0 && (
+            <p className="text-text-muted mt-0.5 text-xs">Click a category to see it on the chart.</p>
+          )}
           <div className="mt-4">
             {loading ? (
               <Skeleton className="h-56 w-full" />
             ) : summary.byCategory.length ? (
-              <CategoryBreakdown rows={summary.byCategory} />
+              <CategoryBreakdown
+                rows={summary.byCategory}
+                selectedKey={selected ? rowKey(selected) : null}
+                onSelect={selectCategory}
+              />
             ) : (
               <p className="text-text-muted grid h-56 place-items-center text-center text-sm">
                 Add expenses to see where your money goes.
