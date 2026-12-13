@@ -14,6 +14,7 @@ import { Link, useNavigate } from 'react-router';
 import { displayNameOf, useAuth } from '../auth/useAuth';
 import { BudgetBar } from '../components/charts/BudgetBar';
 import { CategoryBreakdown } from '../components/charts/CategoryBreakdown';
+import { MonthComparison } from '../components/charts/MonthComparison';
 import { SpendingChart } from '../components/charts/SpendingChart';
 import { ExpenseRow } from '../components/expenses/ExpenseRow';
 import { useExpenseDialog } from '../components/expenses/useExpenseDialog';
@@ -25,10 +26,18 @@ import { useBudgets, useCategories, useMonthExpenses, usePreviousMonthExpenses }
 import { useMonthParam } from '../hooks/useMonthParam';
 import { useNow } from '../hooks/useNow';
 import { cn } from '../lib/cn';
-import { isSameMonth, monthKey } from '../lib/dates';
+import { addMonths, isSameMonth, monthKey } from '../lib/dates';
 import { formatCurrency, greeting } from '../lib/format';
 import { CategoryIcon } from '../components/CategoryIcon';
-import { filterByCategories, percentChange, rowKey, summarizeMonth, type CategoryTotal } from '../lib/stats';
+import {
+  compareCategories,
+  filterByCategories,
+  percentChange,
+  rowKey,
+  summarizeMonth,
+  upToDayOfMonth,
+  type CategoryTotal,
+} from '../lib/stats';
 
 interface StatProps {
   label: string;
@@ -56,14 +65,14 @@ function Stat({ label, value, icon: Icon, tint, detail, loading }: StatProps) {
   );
 }
 
-function Change({ value }: { value: number | null }) {
-  if (value === null) return <span>No spending last month</span>;
+function Change({ value, against }: { value: number | null; against: string }) {
+  if (value === null) return <span>No spending in {against}</span>;
   const up = value > 0;
   const Icon = up ? TrendingUp : TrendingDown;
   return (
     <span className="inline-flex items-center gap-1">
       <Icon className="size-3.5" />
-      {Math.abs(value).toFixed(0)}% {up ? 'more' : 'less'} than last month
+      {Math.abs(value).toFixed(0)}% {up ? 'more' : 'less'} than {against}
     </span>
   );
 }
@@ -100,10 +109,22 @@ export function DashboardPage() {
   const loading = categories.isPending || expenses.isPending;
   const error = categories.error ?? expenses.error ?? budgets.error;
   const summary = summarizeMonth(month, expenses.data ?? [], categories.data ?? [], budgets.data ?? []);
-  const prevTotal = (previous.data ?? []).reduce((s, e) => s + e.amount, 0);
   const catById = new Map((categories.data ?? []).map((c) => [c.id, c]));
   const name = displayNameOf(user);
   const current = isSameMonth(month, now);
+
+  // Compare like with like: for the current month, only count last month up to today's date.
+  const prevMonth = addMonths(month, -1);
+  const prevComparable = current ? upToDayOfMonth(previous.data ?? [], now.getDate()) : (previous.data ?? []);
+  const prevTotal = prevComparable.reduce((s, e) => s + e.amount, 0);
+  const shortMonth = (d: Date) => new Intl.DateTimeFormat('en-US', { month: 'short' }).format(d);
+  const dayRange = now.getDate() === 1 ? ' 1' : ` 1–${now.getDate()}`;
+  const currentLabel = shortMonth(month) + (current ? dayRange : '');
+  const previousLabel = shortMonth(prevMonth) + (current ? dayRange : '');
+  const comparison = compareCategories(
+    summary.byCategory,
+    summarizeMonth(prevMonth, prevComparable, categories.data ?? []).byCategory,
+  );
   const monthQuery = current ? '' : `?month=${monthKey(month)}`;
   const hasBudgets = summary.budgets.length > 0;
 
@@ -157,7 +178,11 @@ export function DashboardPage() {
           icon={Wallet}
           tint="bg-lavender"
           loading={loading}
-          detail={previous.isSuccess && <Change value={percentChange(summary.total, prevTotal)} />}
+          detail={
+            previous.isSuccess && (
+              <Change value={percentChange(summary.total, prevTotal)} against={previousLabel} />
+            )
+          }
         />
         <Stat
           label="Budget left"
@@ -275,6 +300,26 @@ export function DashboardPage() {
           </div>
         </Card>
       </div>
+
+      <Card>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">
+            {currentLabel} vs {previousLabel}
+          </h2>
+          <p className="text-text-muted text-xs">
+            {current ? 'Same days of each month, so the comparison is fair.' : 'Spending by category.'}
+          </p>
+        </div>
+        <div className="mt-4">
+          {loading || previous.isPending ? (
+            <Skeleton className="h-40 w-full" />
+          ) : comparison.length ? (
+            <MonthComparison rows={comparison} currentLabel={currentLabel} previousLabel={previousLabel} />
+          ) : (
+            <p className="text-text-muted py-8 text-center text-sm">No spending in either month yet.</p>
+          )}
+        </div>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">

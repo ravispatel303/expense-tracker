@@ -210,3 +210,49 @@ export function foldCategories(rows: CategoryTotal[], max = MAX_CATEGORY_ROWS): 
     },
   ];
 }
+
+/** Expenses dated on or before the given day of their month (for like-for-like comparisons). */
+export function upToDayOfMonth(expenses: Expense[], day: number): Expense[] {
+  return expenses.filter((e) => Number(e.spent_on.slice(8, 10)) <= day);
+}
+
+export interface CategoryComparison {
+  key: string;
+  name: string;
+  color: CategoryColor | null;
+  icon: string;
+  current: number;
+  previous: number;
+  /** current - previous, rounded to cents. */
+  change: number;
+}
+
+/**
+ * Pair up each category's spending in two periods. Categories present in either period
+ * are included; sorted by the larger of the two amounts, biggest first.
+ */
+export function compareCategories(current: CategoryTotal[], previous: CategoryTotal[]): CategoryComparison[] {
+  const rows = new Map<string, CategoryComparison>();
+  const add = (r: CategoryTotal, field: 'current' | 'previous') => {
+    const key = rowKey(r);
+    const row = rows.get(key) ?? {
+      key,
+      name: r.name,
+      color: r.color,
+      icon: r.icon,
+      current: 0,
+      previous: 0,
+      change: 0,
+    };
+    row[field] = r.total;
+    rows.set(key, row);
+  };
+  current.forEach((r) => add(r, 'current'));
+  previous.forEach((r) => add(r, 'previous'));
+  return [...rows.values()]
+    .map((r) => ({ ...r, change: roundMoney(r.current - r.previous) }))
+    .sort(
+      (a, b) =>
+        Math.max(b.current, b.previous) - Math.max(a.current, a.previous) || a.name.localeCompare(b.name),
+    );
+}
