@@ -96,12 +96,68 @@ await as(A, `delete from public.categories where id='${aCat}'`);
 const e = (await as(A, `select category_id, user_id from public.expenses`)).rows[0];
 check('deleting category keeps expense uncategorised', e.category_id === null && e.user_id === A);
 
-await db.exec(`set role anon; select set_config('request.jwt.claim.sub','',false);`);
-let anonBlocked = false;
+// ---------- Payment methods ----------
+const aCard = (
+  await as(
+    A,
+    `insert into public.payment_methods (name, kind, last4, statement_day)
+    values ('Chase Sapphire', 'credit_card', '1234', 20) returning id`,
+  )
+).rows[0].id;
+const bCard = (await as(B, `insert into public.payment_methods (name) values ('B card') returning id`))
+  .rows[0].id;
+check(
+  'user B cannot see A payment methods',
+  (await as(B, `select * from public.payment_methods where id='${aCard}'`)).rows.length === 0,
+);
+
+await as(
+  A,
+  `insert into public.expenses (amount, payment_method_id, note) values (40, '${aCard}', 'paid by card')`,
+);
+check(
+  'A can pay with own card',
+  (await as(A, `select * from public.expenses where payment_method_id='${aCard}'`)).rows.length === 1,
+);
+
+blocked = false;
 try {
-  await db.query(`select * from public.expenses`);
+  await as(A, `insert into public.expenses (amount, payment_method_id) values (5, '${bCard}')`);
 } catch {
-  anonBlocked = true;
+  blocked = true;
+}
+check("A cannot use B's card", blocked);
+
+for (const [label, sql] of [
+  [
+    'full card numbers are rejected',
+    `insert into public.payment_methods (name, last4) values ('x', '4111111111111111')`,
+  ],
+  ['statement day must be 1-31', `insert into public.payment_methods (name, statement_day) values ('y', 32)`],
+]) {
+  blocked = false;
+  try {
+    await as(A, sql);
+  } catch {
+    blocked = true;
+  }
+  check(label, blocked);
+}
+
+await as(A, `delete from public.payment_methods where id='${aCard}'`);
+const paid = (await as(A, `select payment_method_id, user_id from public.expenses where note='paid by card'`))
+  .rows[0];
+check('deleting a card keeps its expenses', paid && paid.payment_method_id === null && paid.user_id === A);
+
+await db.exec(`set role anon; select set_config('request.jwt.claim.sub','',false);`);
+let anonBlocked = true;
+for (const table of ['expenses', 'payment_methods']) {
+  try {
+    await db.query(`select * from public.${table}`);
+    anonBlocked = false;
+  } catch {
+    // expected: no access
+  }
 }
 await db.exec(`reset role;`);
 check('anonymous visitor is denied access', anonBlocked);

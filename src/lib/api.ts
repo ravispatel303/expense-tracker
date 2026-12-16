@@ -1,4 +1,12 @@
-import type { Budget, Category, CategoryInput, Expense, ExpenseInput } from '../types';
+import type {
+  Budget,
+  Category,
+  CategoryInput,
+  Expense,
+  ExpenseInput,
+  PaymentMethod,
+  PaymentMethodInput,
+} from '../types';
 import { supabase } from './supabase';
 
 /**
@@ -20,7 +28,7 @@ function check<T>(result: { data: T | null; error: { message: string } | null })
 const toExpense = (row: Expense): Expense => ({ ...row, amount: Number(row.amount) });
 const toBudget = (row: Budget): Budget => ({ ...row, amount: Number(row.amount) });
 
-const EXPENSE_COLUMNS = 'id, category_id, amount, currency, spent_on, note, created_at';
+const EXPENSE_COLUMNS = 'id, category_id, payment_method_id, amount, currency, spent_on, note, created_at';
 
 // ---------- Categories ----------
 
@@ -38,6 +46,28 @@ export async function updateCategory(id: string, input: Partial<CategoryInput>):
 
 export async function deleteCategory(id: string): Promise<void> {
   check(await db().from('categories').delete().eq('id', id));
+}
+
+// ---------- Payment methods ----------
+
+const PAYMENT_COLUMNS = 'id, name, kind, last4, color, statement_day, created_at';
+
+export async function listPaymentMethods(): Promise<PaymentMethod[]> {
+  return check(await db().from('payment_methods').select(PAYMENT_COLUMNS).order('name'));
+}
+
+export async function createPaymentMethod(input: PaymentMethodInput): Promise<PaymentMethod> {
+  return check(await db().from('payment_methods').insert(input).select(PAYMENT_COLUMNS).single());
+}
+
+export async function updatePaymentMethod(id: string, input: PaymentMethodInput): Promise<PaymentMethod> {
+  return check(
+    await db().from('payment_methods').update(input).eq('id', id).select(PAYMENT_COLUMNS).single(),
+  );
+}
+
+export async function deletePaymentMethod(id: string): Promise<void> {
+  check(await db().from('payment_methods').delete().eq('id', id));
 }
 
 // ---------- Expenses ----------

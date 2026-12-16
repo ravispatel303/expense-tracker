@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from '../lib/api';
 import { addMonths, monthRange, toISODate } from '../lib/dates';
-import type { CategoryInput, ExpenseInput } from '../types';
+import type { CategoryInput, ExpenseInput, PaymentMethodInput } from '../types';
 
 export const keys = {
   categories: ['categories'] as const,
@@ -15,6 +15,19 @@ const firstOfMonth = (month: Date) => toISODate(new Date(month.getFullYear(), mo
 
 export function useCategories() {
   return useQuery({ queryKey: keys.categories, queryFn: api.listCategories });
+}
+
+export function usePaymentMethods() {
+  return useQuery({ queryKey: ['payment-methods'], queryFn: api.listPaymentMethods });
+}
+
+/** Expenses between two dates ("YYYY-MM-DD", inclusive), e.g. a card statement period. */
+export function useRangeExpenses(range: { start: string; end: string } | null) {
+  return useQuery({
+    queryKey: keys.expenses(range?.start ?? '', range?.end ?? ''),
+    queryFn: () => api.listExpenses(range!),
+    enabled: range !== null,
+  });
 }
 
 export function useMonthExpenses(month: Date) {
@@ -91,6 +104,24 @@ export function useDeleteCategory() {
     mutationFn: api.deleteCategory,
     // Deleting a category uncategorizes expenses and removes its budgets.
     onSuccess: () => invalidate('categories', 'expenses', 'budgets'),
+  });
+}
+
+export function useSavePaymentMethod() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: PaymentMethodInput }) =>
+      id ? api.updatePaymentMethod(id, input) : api.createPaymentMethod(input),
+    onSuccess: () => invalidate('payment-methods'),
+  });
+}
+
+export function useDeletePaymentMethod() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: api.deletePaymentMethod,
+    // Deleting a card clears "Paid with" on its expenses.
+    onSuccess: () => invalidate('payment-methods', 'expenses'),
   });
 }
 

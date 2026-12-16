@@ -16,6 +16,7 @@ const exp = (category_id: string | null, amount: number, spent_on: string): Expe
   amount,
   spent_on,
   currency: 'USD',
+  payment_method_id: null,
   note: null,
   created_at: '',
 });

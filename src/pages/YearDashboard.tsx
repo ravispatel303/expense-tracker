@@ -1,3 +1,6 @@
+import { totalsByMethod } from '../lib/statements';
+import { usePaymentMethods } from '../hooks/queries';
+import { PaymentMethodBreakdown } from '../components/charts/PaymentMethodBreakdown';
 import {
   CalendarRange,
   CircleAlert,
@@ -104,6 +107,8 @@ export function YearDashboard() {
   const expenses = useYearExpenses(year);
   const previous = useYearExpenses(year - 1);
   const budgets = useYearBudgets(year);
+  const methods = usePaymentMethods();
+  const methodRows = totalsByMethod(expenses.data ?? [], methods.data ?? []);
 
   const cats = categories.data ?? [];
   const list = expenses.data ?? [];
@@ -323,26 +328,36 @@ export function YearDashboard() {
           )}
         </Card>
 
-        <Card>
-          <h2 className="font-semibold">Budget track record</h2>
-          {records.length ? (
-            <>
-              <p className="text-text-muted mt-0.5 text-xs">Months each budget was kept.</p>
-              <ul className="mt-4 flex flex-col gap-4">
-                {records.map((r) => (
-                  <li key={r.categoryId}>
-                    <BudgetRecordRow record={r} />
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <div className="text-text-muted mt-4 flex items-start gap-3 text-sm">
-              <PiggyBank className="size-5 shrink-0" />
-              <p>Set monthly budgets to see how often you stay within them across the year.</p>
-            </div>
-          )}
-        </Card>
+        <div className="flex flex-col gap-4">
+          <Card>
+            <h2 className="font-semibold">Budget track record</h2>
+            {records.length ? (
+              <>
+                <p className="text-text-muted mt-0.5 text-xs">Months each budget was kept.</p>
+                <ul className="mt-4 flex flex-col gap-4">
+                  {records.map((r) => (
+                    <li key={r.categoryId}>
+                      <BudgetRecordRow record={r} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <div className="text-text-muted mt-4 flex items-start gap-3 text-sm">
+                <PiggyBank className="size-5 shrink-0" />
+                <p>Set monthly budgets to see how often you stay within them across the year.</p>
+              </div>
+            )}
+          </Card>
+          <PaymentMethodBreakdown
+            rows={methodRows}
+            methods={methods.data ?? []}
+            loading={loading || methods.isPending}
+            linkFor={(id) =>
+              `/expenses?${new URLSearchParams({ from: `${year}-01-01`, to: `${year}-12-31`, pm: id ?? '__none' })}`
+            }
+          />
+        </div>
       </div>
     </div>
   );
