@@ -34,6 +34,24 @@ export function useBudgets(month: Date) {
   return useQuery({ queryKey: keys.budgets(key), queryFn: () => api.listBudgets(key) });
 }
 
+export const yearRange = (year: number) => ({ start: `${year}-01-01`, end: `${year}-12-31` });
+
+export function useYearExpenses(year: number) {
+  const range = yearRange(year);
+  return useQuery({
+    queryKey: keys.expenses(range.start, range.end),
+    queryFn: () => api.listExpenses(range),
+  });
+}
+
+export function useYearBudgets(year: number) {
+  const range = yearRange(year);
+  return useQuery({
+    queryKey: ['budgets', range.start, range.end],
+    queryFn: () => api.listBudgetsBetween(range),
+  });
+}
+
 // ---------- Mutations ----------
 
 function useInvalidate() {

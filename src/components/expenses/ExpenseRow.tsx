@@ -1,3 +1,4 @@
+import { parseISODate } from '../../lib/dates';
 import { formatCurrency } from '../../lib/format';
 import type { Category, Expense } from '../../types';
 import { CategoryIcon } from '../CategoryIcon';
@@ -13,7 +14,11 @@ export function ExpenseRow({ expense, category, onClick, showDate }: ExpenseRowP
   const title = expense.note || category?.name || 'Uncategorized';
   const subtitle = [
     expense.note ? (category?.name ?? 'Uncategorized') : null,
-    showDate ? expense.spent_on : null,
+    showDate
+      ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(
+          parseISODate(expense.spent_on),
+        )
+      : null,
   ]
     .filter(Boolean)
     .join(' · ');

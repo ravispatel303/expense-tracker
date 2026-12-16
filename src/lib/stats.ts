@@ -256,3 +256,104 @@ export function compareCategories(current: CategoryTotal[], previous: CategoryTo
         Math.max(b.current, b.previous) - Math.max(a.current, a.previous) || a.name.localeCompare(b.name),
     );
 }
+
+// ---------- Year view ----------
+
+export interface MonthTotal {
+  /** 0 = January */
+  month: number;
+  /** "YYYY-MM" */
+  key: string;
+  total: number;
+}
+
+/** Spending per calendar month for a year (always 12 entries). */
+export function monthlyTotals(year: number, expenses: Expense[]): MonthTotal[] {
+  const cents = new Array<number>(12).fill(0);
+  for (const e of expenses) {
+    if (Number(e.spent_on.slice(0, 4)) !== year) continue;
+    cents[Number(e.spent_on.slice(5, 7)) - 1] += Math.round(e.amount * 100);
+  }
+  return cents.map((c, month) => ({
+    month,
+    key: `${year}-${String(month + 1).padStart(2, '0')}`,
+    total: c / 100,
+  }));
+}
+
+/** Expenses dated on or before a month and day ("MM-DD") of their year, for like-for-like years. */
+export function upToDateOfYear(expenses: Expense[], monthDay: string): Expense[] {
+  return expenses.filter((e) => e.spent_on.slice(5, 10) <= monthDay);
+}
+
+export interface BudgetRecord {
+  categoryId: string;
+  name: string;
+  color: CategoryColor;
+  icon: string;
+  /** Months that had a budget for this category (up to the last counted month). */
+  months: number;
+  /** Of those, months where spending stayed within the budget. */
+  kept: number;
+}
+
+/**
+ * How often each category stayed within its monthly budget during a year.
+ * Only months up to `lastMonth` (0-based, inclusive) count, so future months are ignored.
+ */
+export function budgetRecord(
+  expenses: Expense[],
+  categories: Category[],
+  budgets: Budget[],
+  lastMonth: number,
+): BudgetRecord[] {
+  const catById = new Map(categories.map((c) => [c.id, c]));
+  const spent = new Map<string, number>(); // "categoryId|YYYY-MM" -> cents
+  for (const e of expenses) {
+    const key = categoryKeyOf(e, catById);
+    if (!key) continue;
+    const k = `${key}|${e.spent_on.slice(0, 7)}`;
+    spent.set(k, (spent.get(k) ?? 0) + Math.round(e.amount * 100));
+  }
+  const records = new Map<string, BudgetRecord>();
+  for (const b of budgets) {
+    const cat = catById.get(b.category_id);
+    if (!cat || Number(b.month.slice(5, 7)) - 1 > lastMonth) continue;
+    const rec = records.get(cat.id) ?? {
+      categoryId: cat.id,
+      name: cat.name,
+      color: cat.color,
+      icon: cat.icon,
+      months: 0,
+      kept: 0,
+    };
+    rec.months += 1;
+    if ((spent.get(`${cat.id}|${b.month.slice(0, 7)}`) ?? 0) <= Math.round(b.amount * 100)) rec.kept += 1;
+    records.set(cat.id, rec);
+  }
+  return [...records.values()].sort(
+    (a, b) => a.kept / a.months - b.kept / b.months || a.name.localeCompare(b.name),
+  );
+}
+
+/** A payment counts as recurring when the same category, amount and note show up in this many months. */
+const RECURRING_MIN_MONTHS = 3;
+
+/**
+ * The largest expenses that aren't regular repeating payments (rent, subscriptions, etc.).
+ * Without this, a year's "biggest expenses" would just be twelve rent payments.
+ */
+export function biggestOneOffs(expenses: Expense[], limit: number): Expense[] {
+  const signature = (e: Expense) =>
+    `${e.category_id}|${e.amount.toFixed(2)}|${(e.note ?? '').trim().toLowerCase()}`;
+  const months = new Map<string, Set<string>>();
+  for (const e of expenses) {
+    const set = months.get(signature(e)) ?? new Set<string>();
+    set.add(e.spent_on.slice(0, 7));
+    months.set(signature(e), set);
+  }
+  return expenses
+    .filter((e) => (months.get(signature(e))?.size ?? 0) < RECURRING_MIN_MONTHS)
+    .sort((a, b) => b.amount - a.amount || b.spent_on.localeCompare(a.spent_on))
+    .slice(0, limit);
+}
