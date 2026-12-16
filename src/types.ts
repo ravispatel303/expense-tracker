@@ -12,6 +12,7 @@ export interface Category {
 export interface Expense {
   id: string;
   category_id: string | null;
+  payment_method_id: string | null;
   amount: number;
   currency: string;
   /** Local calendar date, "YYYY-MM-DD". */
@@ -31,6 +32,7 @@ export interface Budget {
 export interface ExpenseInput {
   amount: number;
   category_id: string | null;
+  payment_method_id: string | null;
   spent_on: string;
   note: string | null;
 }
@@ -39,4 +41,34 @@ export interface CategoryInput {
   name: string;
   color: CategoryColor;
   icon: string;
+}
+
+export const PAYMENT_KINDS = [
+  'credit_card',
+  'debit_card',
+  'cash',
+  'bank_transfer',
+  'digital_wallet',
+  'other',
+] as const;
+export type PaymentKind = (typeof PAYMENT_KINDS)[number];
+
+export interface PaymentMethod {
+  id: string;
+  name: string;
+  kind: PaymentKind;
+  /** Last 4 digits only; full card numbers are never stored. */
+  last4: string | null;
+  color: CategoryColor;
+  /** Day of the month the statement closes (credit cards), or null. */
+  statement_day: number | null;
+  created_at: string;
+}
+
+export interface PaymentMethodInput {
+  name: string;
+  kind: PaymentKind;
+  last4: string | null;
+  color: CategoryColor;
+  statement_day: number | null;
 }

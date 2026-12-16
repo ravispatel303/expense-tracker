@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { useCategories, useDeleteExpense, useSaveExpense } from '../../hooks/queries';
+import { useCategories, useDeleteExpense, usePaymentMethods, useSaveExpense } from '../../hooks/queries';
 import type { Expense, ExpenseInput } from '../../types';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Modal } from '../ui/Modal';
@@ -16,6 +16,7 @@ export function ExpenseDialogProvider({ children }: { children: ReactNode }) {
   const [formKey, setFormKey] = useState(0);
 
   const { data: categories = [] } = useCategories();
+  const { data: paymentMethods = [] } = usePaymentMethods();
   const save = useSaveExpense();
   const remove = useDeleteExpense();
   const toast = useToast();
@@ -64,6 +65,7 @@ export function ExpenseDialogProvider({ children }: { children: ReactNode }) {
         <ExpenseForm
           key={formKey}
           categories={categories}
+          paymentMethods={paymentMethods}
           expense={editing}
           saving={save.isPending}
           onSubmit={handleSubmit}

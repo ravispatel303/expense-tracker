@@ -1,3 +1,6 @@
+import { totalsByMethod } from '../lib/statements';
+import { usePaymentMethods } from '../hooks/queries';
+import { PaymentMethodBreakdown } from '../components/charts/PaymentMethodBreakdown';
 import { PiggyBank, Plus, Receipt, Tag, Wallet } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { BudgetBar } from '../components/charts/BudgetBar';
@@ -53,6 +56,8 @@ function MonthDashboard() {
   const expenses = useMonthExpenses(month);
   const previous = usePreviousMonthExpenses(month);
   const budgets = useBudgets(month);
+  const methods = usePaymentMethods();
+  const methodRows = totalsByMethod(expenses.data ?? [], methods.data ?? []);
 
   const loading = categories.isPending || expenses.isPending;
   const error = categories.error ?? expenses.error ?? budgets.error;
@@ -278,28 +283,41 @@ function MonthDashboard() {
           )}
         </Card>
 
-        <Card>
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Budgets</h2>
-            <Link to={`/budgets${monthQuery}`} className="text-primary text-sm font-semibold hover:underline">
-              {hasBudgets ? 'Manage' : 'Set up'}
-            </Link>
-          </div>
-          {hasBudgets ? (
-            <ul className="mt-4 flex flex-col gap-4">
-              {summary.budgets.slice(0, 4).map((b) => (
-                <li key={b.budgetId}>
-                  <p className="mb-1.5 text-sm font-medium">{b.name}</p>
-                  <BudgetBar spent={b.spent} budget={b.budget} ratio={b.ratio} status={b.status} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-text-muted mt-4 text-sm">
-              Set a monthly limit for a category to see how much is left.
-            </p>
-          )}
-        </Card>
+        <div className="flex flex-col gap-4">
+          <Card>
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold">Budgets</h2>
+              <Link
+                to={`/budgets${monthQuery}`}
+                className="text-primary text-sm font-semibold hover:underline"
+              >
+                {hasBudgets ? 'Manage' : 'Set up'}
+              </Link>
+            </div>
+            {hasBudgets ? (
+              <ul className="mt-4 flex flex-col gap-4">
+                {summary.budgets.slice(0, 4).map((b) => (
+                  <li key={b.budgetId}>
+                    <p className="mb-1.5 text-sm font-medium">{b.name}</p>
+                    <BudgetBar spent={b.spent} budget={b.budget} ratio={b.ratio} status={b.status} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-text-muted mt-4 text-sm">
+                Set a monthly limit for a category to see how much is left.
+              </p>
+            )}
+          </Card>
+          <PaymentMethodBreakdown
+            rows={methodRows}
+            methods={methods.data ?? []}
+            loading={loading || methods.isPending}
+            linkFor={(id) =>
+              `/expenses?${new URLSearchParams({ month: monthKey(month), pm: id ?? '__none' })}`
+            }
+          />
+        </div>
       </div>
     </div>
   );

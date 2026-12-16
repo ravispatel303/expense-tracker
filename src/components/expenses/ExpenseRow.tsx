@@ -1,3 +1,5 @@
+import { paymentMethodLabel } from '../../config/paymentMethods';
+import { usePaymentMethods } from '../../hooks/queries';
 import { parseISODate } from '../../lib/dates';
 import { formatCurrency } from '../../lib/format';
 import type { Category, Expense } from '../../types';
@@ -11,6 +13,11 @@ interface ExpenseRowProps {
 }
 
 export function ExpenseRow({ expense, category, onClick, showDate }: ExpenseRowProps) {
+  // Cached query: every row shares one request.
+  const { data: methods } = usePaymentMethods();
+  const method = expense.payment_method_id
+    ? methods?.find((m) => m.id === expense.payment_method_id)
+    : undefined;
   const title = expense.note || category?.name || 'Uncategorized';
   const subtitle = [
     expense.note ? (category?.name ?? 'Uncategorized') : null,
@@ -19,6 +26,7 @@ export function ExpenseRow({ expense, category, onClick, showDate }: ExpenseRowP
           parseISODate(expense.spent_on),
         )
       : null,
+    method ? paymentMethodLabel(method) : null,
   ]
     .filter(Boolean)
     .join(' · ');

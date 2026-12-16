@@ -1,4 +1,5 @@
 import {
+  CreditCard,
   LayoutDashboard,
   LogOut,
   PiggyBank,
@@ -27,6 +28,7 @@ const nav: NavItem[] = [
   { to: '/expenses', label: 'Expenses', icon: Receipt },
   { to: '/budgets', label: 'Budgets', icon: PiggyBank },
   { to: '/categories', label: 'Categories', icon: Tags },
+  { to: '/cards', label: 'Cards', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -50,7 +52,7 @@ function MobileLink({ item }: { item: NavItem }) {
 export function AppShell() {
   const { user, signOut } = useAuth();
   const dialog = useExpenseDialog();
-  const [dashboard, expenses, budgets, categories, settings] = nav;
+  const [dashboard, expenses, budgets, categories, cards, settings] = nav;
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
@@ -95,6 +97,13 @@ export function AppShell() {
           </div>
           <div className="flex items-center gap-1">
             <ThemeToggle />
+            <NavLink
+              to={cards.to}
+              aria-label="Cards"
+              className="text-text-muted hover:bg-surface-muted hover:text-text grid size-10 place-items-center rounded-xl transition lg:hidden"
+            >
+              <CreditCard className="size-5" />
+            </NavLink>
             <NavLink
               to={settings.to}
               aria-label="Settings"

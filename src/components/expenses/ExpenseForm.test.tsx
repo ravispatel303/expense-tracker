@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { Category, Expense } from '../../types';
+import type { Category, Expense, PaymentMethod } from '../../types';
 import { ExpenseForm } from './ExpenseForm';
 
 const categories: Category[] = [
@@ -29,9 +29,36 @@ describe('ExpenseForm', () => {
     expect(onSubmit).toHaveBeenCalledWith({
       amount: 1234.5,
       category_id: 'c2',
+      payment_method_id: null,
       spent_on: '2026-11-20',
       note: 'Train pass',
     });
+  });
+
+  it('records which card paid, and remembers it for next time', async () => {
+    const paymentMethods: PaymentMethod[] = [
+      {
+        id: 'pm1',
+        name: 'Chase Sapphire',
+        kind: 'credit_card',
+        last4: '1234',
+        color: 'sky',
+        statement_day: 20,
+        created_at: '',
+      },
+    ];
+    const { onSubmit, user } = setup({ paymentMethods });
+    await user.type(screen.getByLabelText(/amount/i), '20');
+    expect(screen.getByRole('option', { name: 'Chase Sapphire ••1234' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(/paid with/i), 'pm1');
+    await user.click(screen.getByRole('button', { name: /add expense/i }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ payment_method_id: 'pm1' }));
+    expect(localStorage.getItem('last-payment-method')).toBe('pm1');
+  });
+
+  it('hides "Paid with" when there are no cards yet', () => {
+    setup();
+    expect(screen.queryByLabelText(/paid with/i)).not.toBeInTheDocument();
   });
 
   it('shows an error and does not submit an invalid amount', async () => {
@@ -52,6 +79,7 @@ describe('ExpenseForm', () => {
       spent_on: '2026-11-03',
       note: 'Farmers market',
       currency: 'USD',
+      payment_method_id: null,
       created_at: '',
     };
     const onDelete = vi.fn();

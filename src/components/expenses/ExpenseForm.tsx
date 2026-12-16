@@ -1,14 +1,21 @@
 import { useState, type FormEvent } from 'react';
 import { toISODate } from '../../lib/dates';
-import { readLastCategory, rememberLastCategory } from './lastCategory';
+import {
+  readLastCategory,
+  readLastPaymentMethod,
+  rememberLastCategory,
+  rememberLastPaymentMethod,
+} from './lastCategory';
+import { paymentMethodLabel } from '../../config/paymentMethods';
 import { MAX_NOTE_LENGTH, parseAmount } from '../../lib/validation';
-import type { Category, Expense, ExpenseInput } from '../../types';
+import type { Category, Expense, ExpenseInput, PaymentMethod } from '../../types';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 
 interface ExpenseFormProps {
   categories: Category[];
+  paymentMethods?: PaymentMethod[];
   expense?: Expense | null;
   saving?: boolean;
   onSubmit: (input: ExpenseInput) => void;
@@ -16,12 +23,25 @@ interface ExpenseFormProps {
   onCancel: () => void;
 }
 
-export function ExpenseForm({ categories, expense, saving, onSubmit, onDelete, onCancel }: ExpenseFormProps) {
+export function ExpenseForm({
+  categories,
+  paymentMethods = [],
+  expense,
+  saving,
+  onSubmit,
+  onDelete,
+  onCancel,
+}: ExpenseFormProps) {
   const [amount, setAmount] = useState(expense ? expense.amount.toFixed(2) : '');
   const [categoryId, setCategoryId] = useState(() => {
     if (expense) return expense.category_id ?? '';
     const last = readLastCategory();
     return last && categories.some((c) => c.id === last) ? last : (categories[0]?.id ?? '');
+  });
+  const [paymentMethodId, setPaymentMethodId] = useState(() => {
+    if (expense) return expense.payment_method_id ?? '';
+    const last = readLastPaymentMethod();
+    return last && paymentMethods.some((m) => m.id === last) ? last : '';
   });
   const [date, setDate] = useState(() => expense?.spent_on ?? toISODate(new Date()));
   const [note, setNote] = useState(expense?.note ?? '');
@@ -36,10 +56,14 @@ export function ExpenseForm({ categories, expense, saving, onSubmit, onDelete, o
     setAmountError(amountErr);
     setDateError(dateErr);
     if (amountErr || dateErr || 'error' in parsed) return;
-    if (!expense) rememberLastCategory(categoryId);
+    if (!expense) {
+      rememberLastCategory(categoryId);
+      rememberLastPaymentMethod(paymentMethodId);
+    }
     onSubmit({
       amount: parsed.value,
       category_id: categoryId || null,
+      payment_method_id: paymentMethodId || null,
       spent_on: date,
       note: note.trim() || null,
     });
@@ -66,6 +90,20 @@ export function ExpenseForm({ categories, expense, saving, onSubmit, onDelete, o
           </option>
         ))}
       </Select>
+      {paymentMethods.length > 0 && (
+        <Select
+          label="Paid with"
+          value={paymentMethodId}
+          onChange={(e) => setPaymentMethodId(e.target.value)}
+        >
+          <option value="">Not set</option>
+          {paymentMethods.map((m) => (
+            <option key={m.id} value={m.id}>
+              {paymentMethodLabel(m)}
+            </option>
+          ))}
+        </Select>
+      )}
       <Input
         label="Date"
         type="date"

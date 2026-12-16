@@ -9,13 +9,21 @@ import { Card } from '../components/ui/Card';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/EmptyState';
 import { fieldClass } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
-import { useCategories, useMonthExpenses } from '../hooks/queries';
+import { paymentMethodLabel } from '../config/paymentMethods';
+import { useCategories, useMonthExpenses, usePaymentMethods, useRangeExpenses } from '../hooks/queries';
 import { useMonthParam } from '../hooks/useMonthParam';
 import { formatDayHeading, monthRange, parseISODate } from '../lib/dates';
 import { formatCurrency } from '../lib/format';
 import { groupByDay, roundMoney } from '../lib/stats';
 
 const UNCATEGORIZED = '__none';
+const NO_METHOD = '__none';
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const shortDay = (iso: string) =>
+  new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(
+    parseISODate(iso),
+  );
 
 const formatLongDay = (iso: string) =>
   new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(
@@ -27,12 +35,28 @@ export function ExpensesPage() {
   const [month, setMonth] = useMonthParam();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
-  // Links from the dashboard can preselect a category (?category=) and a single day (?day=).
+  // Links can preselect a category (?category=), a payment method (?pm=), a single day (?day=),
+  // or a date range such as a card statement (?from=&to=).
   const [categoryFilter, setCategoryFilter] = useState(() => params.get('category') ?? '');
+  const [methodFilter, setMethodFilter] = useState(() => params.get('pm') ?? '');
+  const from = params.get('from');
+  const to = params.get('to');
+  const period =
+    from && to && ISO_DATE.test(from) && ISO_DATE.test(to) && from <= to ? { start: from, end: to } : null;
+  const clearPeriod = () =>
+    setParams(
+      (p) => {
+        const copy = new URLSearchParams(p);
+        copy.delete('from');
+        copy.delete('to');
+        return copy;
+      },
+      { replace: true },
+    );
   const range = monthRange(month);
   const rawDay = params.get('day');
   const day =
-    rawDay && /^\d{4}-\d{2}-\d{2}$/.test(rawDay) && rawDay >= range.start && rawDay <= range.end
+    !period && rawDay && /^\d{4}-\d{2}-\d{2}$/.test(rawDay) && rawDay >= range.start && rawDay <= range.end
       ? rawDay
       : null;
   const clearDay = () =>
@@ -46,7 +70,11 @@ export function ExpensesPage() {
     );
 
   const categories = useCategories();
-  const expenses = useMonthExpenses(month);
+  const monthExpenses = useMonthExpenses(month);
+  const periodExpenses = useRangeExpenses(period);
+  const expenses = period ? periodExpenses : monthExpenses;
+  const methods = usePaymentMethods();
+  const methodById = useMemo(() => new Map((methods.data ?? []).map((m) => [m.id, m])), [methods.data]);
   const catById = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c])), [categories.data]);
 
   const filtered = useMemo(() => {
@@ -57,18 +85,22 @@ export function ExpensesPage() {
       if (categoryFilter === UNCATEGORIZED && cat) return false;
       if (categoryFilter && categoryFilter !== UNCATEGORIZED && e.category_id !== categoryFilter)
         return false;
+      const method = e.payment_method_id ? methodById.get(e.payment_method_id) : undefined;
+      if (methodFilter === NO_METHOD && method) return false;
+      if (methodFilter && methodFilter !== NO_METHOD && e.payment_method_id !== methodFilter) return false;
       if (!q) return true;
       return (
         (e.note ?? '').toLowerCase().includes(q) ||
         (cat?.name ?? 'uncategorized').toLowerCase().includes(q) ||
+        (method?.name ?? '').toLowerCase().includes(q) ||
         e.amount.toFixed(2).includes(q)
       );
     });
-  }, [expenses.data, catById, query, categoryFilter, day]);
+  }, [expenses.data, catById, methodById, query, categoryFilter, methodFilter, day]);
 
   const groups = groupByDay(filtered);
   const total = roundMoney(filtered.reduce((s, e) => s + e.amount, 0));
-  const isFiltering = Boolean(query.trim() || categoryFilter || day);
+  const isFiltering = Boolean(query.trim() || categoryFilter || methodFilter || day || period);
   const loading = expenses.isPending || categories.isPending;
 
   return (
@@ -77,7 +109,20 @@ export function ExpensesPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Expenses</h1>
           <div className="mt-3">
-            <MonthPicker month={month} onChange={setMonth} />
+            {period ? (
+              <button
+                type="button"
+                onClick={clearPeriod}
+                aria-label={`Showing ${shortDay(period.start)} to ${shortDay(period.end)}. Show a month instead`}
+                className="bg-primary-soft text-primary inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition hover:opacity-80"
+              >
+                <CalendarDays className="size-4" />
+                {shortDay(period.start)} – {shortDay(period.end)}
+                <X className="size-4" />
+              </button>
+            ) : (
+              <MonthPicker month={month} onChange={setMonth} />
+            )}
           </div>
         </div>
       </div>
@@ -113,6 +158,24 @@ export function ExpensesPage() {
             <option value={UNCATEGORIZED}>Uncategorized</option>
           </Select>
         </div>
+        {(methods.data ?? []).length > 0 && (
+          <div className="sm:w-56">
+            <Select
+              label="Filter by payment method"
+              hideLabel
+              value={methodFilter}
+              onChange={(e) => setMethodFilter(e.target.value)}
+            >
+              <option value="">All payment methods</option>
+              {(methods.data ?? []).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {paymentMethodLabel(m)}
+                </option>
+              ))}
+              <option value={NO_METHOD}>Not set</option>
+            </Select>
+          </div>
+        )}
       </div>
 
       {day && (

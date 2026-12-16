@@ -9,6 +9,7 @@ const exp = (id: string, category_id: string | null, amount = 10): Expense => ({
   amount,
   spent_on: '2026-11-05',
   currency: 'USD',
+  payment_method_id: null,
   note: null,
   created_at: '',
 });

@@ -1,18 +1,28 @@
-const KEY = 'last-category';
+/**
+ * Remembers the category and payment method used for the previous new expense on this
+ * device, so the form can default to them.
+ */
+const CATEGORY_KEY = 'last-category';
+const PAYMENT_KEY = 'last-payment-method';
 
-/** The category used for the previous new expense on this device, so the form can default to it. */
-export function readLastCategory(): string | null {
+function read(key: string): string | null {
   try {
-    return localStorage.getItem(KEY);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-export function rememberLastCategory(id: string): void {
+function write(key: string, id: string): void {
   try {
-    if (id) localStorage.setItem(KEY, id);
+    if (id) localStorage.setItem(key, id);
+    else localStorage.removeItem(key);
   } catch {
     // Storage unavailable (e.g. private mode); defaulting is a convenience only.
   }
 }
+
+export const readLastCategory = () => read(CATEGORY_KEY);
+export const rememberLastCategory = (id: string) => write(CATEGORY_KEY, id);
+export const readLastPaymentMethod = () => read(PAYMENT_KEY);
+export const rememberLastPaymentMethod = (id: string) => write(PAYMENT_KEY, id);

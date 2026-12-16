@@ -25,3 +25,12 @@ export function validateCategoryName(name: string, existing: string[]): string |
     return 'You already have that category.';
   return null;
 }
+
+/** Last 4 digits of a card: empty, or exactly four digits. Never accepts a full card number. */
+export function validateLast4(value: string): string | null {
+  const v = value.trim();
+  if (!v) return null;
+  if (/^\d{5,}$/.test(v.replace(/[\s-]/g, '')))
+    return 'Enter only the last 4 digits, never the full card number.';
+  return /^\d{4}$/.test(v) ? null : 'Enter exactly 4 digits.';
+}

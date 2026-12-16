@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAmount, validateCategoryName } from './validation';
+import { parseAmount, validateCategoryName, validateLast4 } from './validation';
 
 describe('parseAmount', () => {
   it.each([
@@ -22,5 +22,21 @@ describe('validateCategoryName', () => {
     expect(validateCategoryName('food', ['Food'])).toMatch(/already/i);
     expect(validateCategoryName('x'.repeat(41), [])).toMatch(/under 40/i);
     expect(validateCategoryName('Pets', ['Food'])).toBeNull();
+  });
+});
+
+describe('validateLast4', () => {
+  it('accepts empty or exactly four digits', () => {
+    expect(validateLast4('')).toBeNull();
+    expect(validateLast4(' 1234 ')).toBeNull();
+  });
+
+  it('rejects full card numbers with a clear message', () => {
+    expect(validateLast4('4111 1111 1111 1111')).toMatch(/never the full card number/);
+  });
+
+  it('rejects anything else', () => {
+    expect(validateLast4('12a4')).toMatch(/exactly 4 digits/);
+    expect(validateLast4('123')).toMatch(/exactly 4 digits/);
   });
 });
