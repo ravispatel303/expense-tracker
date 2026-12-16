@@ -12,10 +12,20 @@ interface MonthComparisonProps {
   currentLabel: string;
   /** e.g. "Nov" or "Nov 1–3" */
   previousLabel: string;
+  /** Used in "New this month" / "New this year". */
+  period?: 'month' | 'year';
 }
 
-function ChangeText({ row, previousLabel }: { row: CategoryComparison; previousLabel: string }) {
-  if (row.previous === 0) return <span>New this month</span>;
+function ChangeText({
+  row,
+  previousLabel,
+  period,
+}: {
+  row: CategoryComparison;
+  previousLabel: string;
+  period: 'month' | 'year';
+}) {
+  if (row.previous === 0) return <span>New this {period}</span>;
   if (row.current === 0)
     return (
       <span>
@@ -44,7 +54,12 @@ function ChangeText({ row, previousLabel }: { row: CategoryComparison; previousL
  * Bullet-style comparison: the filled bar is this period, the tick marks the previous one.
  * One colour plus a neutral tick, with the change spelled out in words for each row.
  */
-export function MonthComparison({ rows, currentLabel, previousLabel }: MonthComparisonProps) {
+export function MonthComparison({
+  rows,
+  currentLabel,
+  previousLabel,
+  period = 'month',
+}: MonthComparisonProps) {
   const [expanded, setExpanded] = useState(false);
   const max = Math.max(...rows.flatMap((r) => [r.current, r.previous]), 0);
   const visible = expanded ? rows : rows.slice(0, COLLAPSED_ROWS);
@@ -93,7 +108,7 @@ export function MonthComparison({ rows, currentLabel, previousLabel }: MonthComp
                 )}
               </div>
               <p className="text-text-muted mt-1 text-xs tabular-nums">
-                <ChangeText row={r} previousLabel={previousLabel} />
+                <ChangeText row={r} previousLabel={previousLabel} period={period} />
               </p>
             </div>
           </li>

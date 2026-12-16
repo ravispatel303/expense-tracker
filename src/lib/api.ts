@@ -78,6 +78,18 @@ export async function listBudgets(month: string): Promise<Budget[]> {
   return rows.map(toBudget);
 }
 
+/** All budgets whose month falls in a date range, e.g. a whole year. */
+export async function listBudgetsBetween(range: { start: string; end: string }): Promise<Budget[]> {
+  const rows: Budget[] = check(
+    await db()
+      .from('budgets')
+      .select('id, category_id, month, amount')
+      .gte('month', range.start)
+      .lte('month', range.end),
+  );
+  return rows.map(toBudget);
+}
+
 /** Create or update the budget for one category in one month. */
 export async function upsertBudget(input: {
   userId: string;
