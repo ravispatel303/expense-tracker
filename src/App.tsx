@@ -14,6 +14,7 @@ const BudgetsPage = lazy(() => import('./pages/BudgetsPage').then((m) => ({ defa
 const CategoriesPage = lazy(() =>
   import('./pages/CategoriesPage').then((m) => ({ default: m.CategoriesPage })),
 );
+const ImportPage = lazy(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })));
 const CardsPage = lazy(() => import('./pages/CardsPage').then((m) => ({ default: m.CardsPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="budgets" element={<BudgetsPage />} />
           <Route path="categories" element={<CategoriesPage />} />
           <Route path="cards" element={<CardsPage />} />
+          <Route path="import" element={<ImportPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />

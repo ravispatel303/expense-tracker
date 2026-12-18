@@ -25,6 +25,7 @@ A simple, modern expense-tracking dashboard with a soft pastel design. Works on 
 - **Categories:** create, rename, recolour and change icons; deleting keeps expenses as Uncategorized
 - **Year view:** switch the dashboard between Month and Year: totals, average per month, spending per month (click a month to open it), categories for the year, this year vs last year on the same dates, biggest one-off expenses, and how many months each budget was kept
 - **Cards & accounts:** record how each expense was paid (credit or debit card, cash, bank transfer, Zelle/Venmo); credit card **statement cycles** show the current and last statement totals and link to their expenses; only a nickname and optionally the last 4 digits are stored, never full card numbers
+- **CSV import:** upload a bank or card export (Chase, Amex and most banks), match columns, preview with suggested categories, skip payments/refunds and expenses you already have, tag every row with a card
 - **Month navigation:** browse any month; the selected month is kept in the URL
 - **Accounts:** email sign-up with confirmation, display name, sign out
 - **Design:** pastel light and dark themes, responsive layout with a sidebar on desktop and a bottom bar with a quick-add button on mobile, accessible dialogs, keyboard focus and screen-reader labels
