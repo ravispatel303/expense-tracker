@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from '../lib/api';
 import { addMonths, monthRange, toISODate } from '../lib/dates';
-import type { CategoryInput, ExpenseInput, PaymentMethodInput } from '../types';
+import type { CategoryInput, ExpenseInput, PaymentMethodInput, RecurringInput } from '../types';
 
 export const keys = {
   categories: ['categories'] as const,
@@ -130,6 +130,43 @@ export function useDeletePaymentMethod() {
     mutationFn: api.deletePaymentMethod,
     // Deleting a card clears "Paid with" on its expenses.
     onSuccess: () => invalidate('payment-methods', 'expenses'),
+  });
+}
+
+export function useRecurring() {
+  return useQuery({ queryKey: ['recurring'], queryFn: api.listRecurring });
+}
+
+export function useSaveRecurring() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: RecurringInput }) => api.saveRecurring(id, input),
+    onSuccess: () => invalidate('recurring'),
+  });
+}
+
+export function useDeleteRecurring() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: api.deleteRecurring,
+    onSuccess: () => invalidate('recurring', 'expenses'),
+  });
+}
+
+/** "Mark as paid" (paidOn = a date) or "Skip" (paidOn = null) for one occurrence. */
+export function useAdvanceRecurring() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, paidOn }: { id: string; paidOn: string | null }) => api.advanceRecurring(id, paidOn),
+    onSuccess: () => invalidate('recurring', 'expenses'),
+  });
+}
+
+export function useProcessDueRecurring() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: api.processDueRecurring,
+    onSuccess: (added) => (added > 0 ? invalidate('recurring', 'expenses') : invalidate('recurring')),
   });
 }
 

@@ -1,3 +1,4 @@
+import { Repeat } from 'lucide-react';
 import { paymentMethodLabel } from '../../config/paymentMethods';
 import { usePaymentMethods } from '../../hooks/queries';
 import { parseISODate } from '../../lib/dates';
@@ -40,7 +41,12 @@ export function ExpenseRow({ expense, category, onClick, showDate }: ExpenseRowP
       >
         <CategoryIcon icon={category?.icon} color={category?.color} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{title}</span>
+          <span className="flex items-center gap-1.5 truncate text-sm font-semibold">
+            {title}
+            {expense.recurring_id && (
+              <Repeat className="text-text-muted size-3.5 shrink-0" aria-label="Recurring" />
+            )}
+          </span>
           {subtitle && <span className="text-text-muted block truncate text-xs">{subtitle}</span>}
         </span>
         <span className="text-sm font-semibold tabular-nums">

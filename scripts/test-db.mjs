@@ -149,9 +149,100 @@ const paid = (await as(A, `select payment_method_id, user_id from public.expense
   .rows[0];
 check('deleting a card keeps its expenses', paid && paid.payment_method_id === null && paid.user_id === A);
 
+// ---------- Recurring expenses ----------
+const food2 = (await as(A, `select id from public.categories where name = 'Groceries'`)).rows[0].id;
+const rent = (
+  await as(
+    A,
+    `insert into public.recurring_expenses (note, amount, frequency, start_date, next_date, category_id)
+    values ('Rent', 1850, 'monthly', '2026-01-31', '2026-01-31', '${food2}') returning id`,
+  )
+).rows[0].id;
+const added = (await as(A, `select public.process_due_recurring('2026-04-15') as n`)).rows[0].n;
+const rentDates = (
+  await as(A, `select spent_on::text d from public.expenses where recurring_id = '${rent}' order by 1`)
+).rows.map((r) => r.d);
+check(
+  'monthly on the 31st falls on month ends without drifting',
+  added === 3 && rentDates.join() === '2026-01-31,2026-02-28,2026-03-31',
+);
+const nextRent = (await as(A, `select next_date::text d from public.recurring_expenses where id = '${rent}'`))
+  .rows[0].d;
+check('next due date moves forward', nextRent === '2026-04-30');
+check(
+  'running it again adds nothing',
+  (await as(A, `select public.process_due_recurring('2026-04-15') as n`)).rows[0].n === 0,
+);
+
+const farFuture = (
+  await as(
+    A,
+    `insert into public.recurring_expenses (note, amount, frequency, start_date, next_date)
+    values ('Gym', 30, 'weekly', current_date - 1, current_date - 1) returning id`,
+  )
+).rows[0].id;
+await as(A, `select public.process_due_recurring('2099-01-01')`);
+const gymCount = (
+  await as(A, `select count(*)::int n from public.expenses where recurring_id = '${farFuture}'`)
+).rows[0].n;
+check('a far-future "today" cannot create future expenses', gymCount === 1);
+
+const bill = (
+  await as(
+    A,
+    `insert into public.recurring_expenses (note, amount, frequency, start_date, next_date, auto_add)
+    values ('PG&E', 120, 'monthly', '2026-03-05', '2026-03-05', false) returning id`,
+  )
+).rows[0].id;
+await as(A, `select public.process_due_recurring('2026-04-15')`);
+check(
+  'reminder-only bills are not added automatically',
+  (await as(A, `select count(*)::int n from public.expenses where recurring_id = '${bill}'`)).rows[0].n === 0,
+);
+await as(A, `select public.advance_recurring('${bill}', '2026-03-07')`);
+const paidBill = (await as(A, `select spent_on::text d from public.expenses where recurring_id = '${bill}'`))
+  .rows;
+const billNext = (await as(A, `select next_date::text d from public.recurring_expenses where id = '${bill}'`))
+  .rows[0].d;
+check(
+  '"mark as paid" records the expense and moves to the next month',
+  paidBill.length === 1 && paidBill[0].d === '2026-03-07' && billNext === '2026-04-05',
+);
+
+const ending = (
+  await as(
+    A,
+    `insert into public.recurring_expenses (note, amount, frequency, start_date, next_date, end_date)
+    values ('Course', 50, 'monthly', '2026-01-10', '2026-01-10', '2026-02-15') returning id`,
+  )
+).rows[0].id;
+await as(A, `select public.process_due_recurring('2026-06-01')`);
+check(
+  'an end date stops new expenses',
+  (await as(A, `select count(*)::int n from public.expenses where recurring_id = '${ending}'`)).rows[0].n ===
+    2,
+);
+
+check(
+  'user B cannot see A recurring expenses',
+  (await as(B, `select * from public.recurring_expenses`)).rows.length === 0,
+);
+blocked = false;
+try {
+  await as(B, `select public.advance_recurring('${bill}', '2026-03-08')`);
+} catch {
+  blocked = true;
+}
+check("user B cannot mark A's bill as paid", blocked);
+const countA = async () =>
+  (await as(A, `select count(*)::int n from public.expenses where recurring_id is not null`)).rows[0].n;
+const beforeB = await countA();
+await as(B, `select public.process_due_recurring('2026-12-01')`);
+check("processing as B never touches A's items", (await countA()) === beforeB);
+
 await db.exec(`set role anon; select set_config('request.jwt.claim.sub','',false);`);
 let anonBlocked = true;
-for (const table of ['expenses', 'payment_methods']) {
+for (const table of ['expenses', 'payment_methods', 'recurring_expenses']) {
   try {
     await db.query(`select * from public.${table}`);
     anonBlocked = false;
