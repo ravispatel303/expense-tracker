@@ -11,6 +11,8 @@ export interface Category {
 
 export interface Expense {
   id: string;
+  /** Who added it (shown when a household has more than one member). */
+  user_id?: string | null;
   category_id: string | null;
   payment_method_id: string | null;
   /** Set when the expense was created from a recurring expense. */
@@ -97,3 +99,37 @@ export interface RecurringExpense {
 }
 
 export type RecurringInput = Omit<RecurringExpense, 'id' | 'created_at'>;
+
+// ---------- Shared households ----------
+
+export type HouseholdRole = 'owner' | 'member';
+
+export interface Household {
+  id: string;
+  name: string;
+  /** The signed-in user's role in this household. */
+  role: HouseholdRole;
+}
+
+export interface HouseholdMember {
+  user_id: string;
+  role: HouseholdRole;
+  email: string | null;
+  joined_at: string;
+}
+
+export interface HouseholdInvite {
+  id: string;
+  token: string;
+  email: string | null;
+  created_at: string;
+  expires_at: string;
+  accepted_at: string | null;
+}
+
+export interface InviteInfo {
+  household_name: string;
+  invited_by: string | null;
+  member_count: number;
+  expires_at: string;
+}

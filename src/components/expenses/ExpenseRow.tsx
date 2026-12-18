@@ -1,6 +1,9 @@
 import { Repeat } from 'lucide-react';
 import { paymentMethodLabel } from '../../config/paymentMethods';
+import { useAuth } from '../../auth/useAuth';
+import { useMembers } from '../../hooks/household';
 import { usePaymentMethods } from '../../hooks/queries';
+import { memberLabel, useHousehold } from '../../household/useHousehold';
 import { parseISODate } from '../../lib/dates';
 import { formatCurrency } from '../../lib/format';
 import type { Category, Expense } from '../../types';
@@ -16,6 +19,17 @@ interface ExpenseRowProps {
 export function ExpenseRow({ expense, category, onClick, showDate }: ExpenseRowProps) {
   // Cached query: every row shares one request.
   const { data: methods } = usePaymentMethods();
+  const { user } = useAuth();
+  const { current } = useHousehold();
+  const { data: members } = useMembers(current.id);
+  // In a shared household, show who added each expense.
+  const addedBy =
+    members && members.length > 1 && expense.user_id
+      ? memberLabel(
+          members.find((m) => m.user_id === expense.user_id) ?? { user_id: '', email: null },
+          user?.id,
+        )
+      : null;
   const method = expense.payment_method_id
     ? methods?.find((m) => m.id === expense.payment_method_id)
     : undefined;
@@ -28,6 +42,7 @@ export function ExpenseRow({ expense, category, onClick, showDate }: ExpenseRowP
         )
       : null,
     method ? paymentMethodLabel(method) : null,
+    addedBy ? `by ${addedBy}` : null,
   ]
     .filter(Boolean)
     .join(' · ');

@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router';
 import { RequireAuth } from './auth/RequireAuth';
 import { AppShell } from './components/AppShell';
 import { ExpenseDialogProvider } from './components/expenses/ExpenseDialogProvider';
+import { HouseholdProvider } from './household/HouseholdProvider';
 import { FullPageSpinner } from './components/ui/Spinner';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -18,6 +19,7 @@ const ImportPage = lazy(() => import('./pages/ImportPage').then((m) => ({ defaul
 const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 const RecurringPage = lazy(() => import('./pages/RecurringPage').then((m) => ({ default: m.RecurringPage })));
 const CardsPage = lazy(() => import('./pages/CardsPage').then((m) => ({ default: m.CardsPage })));
+const JoinPage = lazy(() => import('./pages/JoinPage').then((m) => ({ default: m.JoinPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 export default function App() {
@@ -28,9 +30,11 @@ export default function App() {
         <Route
           element={
             <RequireAuth>
-              <ExpenseDialogProvider>
-                <AppShell />
-              </ExpenseDialogProvider>
+              <HouseholdProvider>
+                <ExpenseDialogProvider>
+                  <AppShell />
+                </ExpenseDialogProvider>
+              </HouseholdProvider>
             </RequireAuth>
           }
         >
@@ -43,6 +47,7 @@ export default function App() {
           <Route path="import" element={<ImportPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="join/:token" element={<JoinPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

@@ -81,12 +81,12 @@ const aCat2 = aCats.rows[1].id;
 await as(
   A,
   `insert into public.budgets (category_id, month, amount) values ('${aCat2}', '2026-11-01', 100)
-  on conflict (user_id, category_id, month) do update set amount = excluded.amount`,
+  on conflict (household_id, category_id, month) do update set amount = excluded.amount`,
 );
 await as(
   A,
   `insert into public.budgets (category_id, month, amount) values ('${aCat2}', '2026-11-01', 250)
-  on conflict (user_id, category_id, month) do update set amount = excluded.amount`,
+  on conflict (household_id, category_id, month) do update set amount = excluded.amount`,
 );
 const budgetRows = (await as(A, `select amount::float8 a from public.budgets`)).rows;
 check('budget upsert updates instead of duplicating', budgetRows.length === 1 && budgetRows[0].a === 250);
@@ -240,9 +240,156 @@ const beforeB = await countA();
 await as(B, `select public.process_due_recurring('2026-12-01')`);
 check("processing as B never touches A's items", (await countA()) === beforeB);
 
+// ---------- Shared households ----------
+const C = '33333333-3333-3333-3333-333333333333';
+await db.exec(`insert into auth.users values ('${C}','c@x.com');`);
+const hid = async (u) => (await as(u, `select public.default_household_id() as h`)).rows[0].h;
+const hA = await hid(A);
+const hB = await hid(B);
+check('every user gets their own household', hA && hB && hA !== hB);
+
+const invite = (
+  await as(A, `insert into public.household_invites (household_id) values ('${hA}') returning token`)
+).rows[0].token;
+check('invite tokens are long random secrets', typeof invite === 'string' && invite.length >= 60);
+
+blocked = false;
+try {
+  await as(B, `insert into public.household_invites (household_id) values ('${hA}')`);
+} catch {
+  blocked = true;
+}
+check("a non-owner cannot create invites for someone else's household", blocked);
+
+const info = (await as(B, `select * from public.household_invite_info('${invite}')`)).rows[0];
+check(
+  'an invitee can preview the household before joining',
+  info?.household_name === 'My household' && info.invited_by === 'a@x.com',
+);
+
+const joined = (await as(B, `select public.accept_household_invite('${invite}') as h`)).rows[0].h;
+check('accepting an invite joins that household', joined === hA);
+
+const aRows = (await as(A, `select count(*)::int n from public.expenses where household_id = '${hA}'`))
+  .rows[0].n;
+const bSeesA = (await as(B, `select count(*)::int n from public.expenses where household_id = '${hA}'`))
+  .rows[0].n;
+check('members see the same expenses', aRows > 0 && bSeesA === aRows);
+
+await as(
+  B,
+  `insert into public.expenses (household_id, amount, note) values ('${hA}', 7.5, 'B added to shared')`,
+);
+check(
+  "members can add to the shared household, and it's marked as theirs",
+  (await as(A, `select user_id from public.expenses where note = 'B added to shared'`)).rows[0]?.user_id ===
+    B,
+);
+check(
+  "B's own household stays private",
+  (await as(A, `select count(*)::int n from public.expenses where household_id = '${hB}'`)).rows[0].n === 0 &&
+    (await as(A, `select count(*)::int n from public.categories where household_id = '${hB}'`)).rows[0].n ===
+      0,
+);
+
+for (const [label, sql] of [
+  ['an invite cannot be used twice', `select public.accept_household_invite('${invite}')`],
+  ['a made-up invite token is rejected', `select public.accept_household_invite('not-a-real-token')`],
+]) {
+  blocked = false;
+  try {
+    await as(C, sql);
+  } catch {
+    blocked = true;
+  }
+  check(label, blocked);
+}
+
+const forOther = (
+  await as(
+    A,
+    `insert into public.household_invites (household_id, email) values ('${hA}', 'someone@else.com') returning token`,
+  )
+).rows[0].token;
+const expired = (
+  await as(
+    A,
+    `insert into public.household_invites (household_id, expires_at) values ('${hA}', now() - interval '1 day') returning token`,
+  )
+).rows[0].token;
+for (const [label, token] of [
+  ['an invite for another email is rejected', forOther],
+  ['an expired invite is rejected', expired],
+]) {
+  blocked = false;
+  try {
+    await as(C, `select public.accept_household_invite('${token}')`);
+  } catch {
+    blocked = true;
+  }
+  check(label, blocked);
+}
+check(
+  'expired invites reveal nothing',
+  (await as(C, `select * from public.household_invite_info('${expired}')`)).rows.length === 0,
+);
+
+blocked = false;
+try {
+  await as(C, `insert into public.expenses (household_id, amount) values ('${hA}', 1)`);
+} catch {
+  blocked = true;
+}
+check("a non-member cannot add to someone else's household", blocked);
+check(
+  "a non-member cannot see a household's members or data",
+  (await as(C, `select * from public.household_members where household_id = '${hA}'`)).rows.length === 0 &&
+    (await as(C, `select * from public.expenses where household_id = '${hA}'`)).rows.length === 0,
+);
+
+await as(B, `delete from public.household_members where household_id = '${hA}' and user_id = '${A}'`);
+check(
+  'a member cannot remove the owner',
+  (await as(A, `select count(*)::int n from public.household_members where household_id = '${hA}'`)).rows[0]
+    .n === 2,
+);
+
+const sharedRent = (
+  await as(
+    A,
+    `insert into public.recurring_expenses (note, amount, frequency, start_date, next_date)
+    values ('Shared rent', 2000, 'monthly', '2026-05-01', '2026-05-01') returning id`,
+  )
+).rows[0].id;
+await as(B, `select public.process_due_recurring('2026-06-15')`);
+await as(A, `select public.process_due_recurring('2026-06-15')`);
+check(
+  'shared recurring items are added once, whoever opens the app',
+  (await as(A, `select count(*)::int n from public.expenses where recurring_id = '${sharedRent}'`)).rows[0]
+    .n === 2,
+);
+
+await as(A, `delete from public.household_members where household_id = '${hA}' and user_id = '${B}'`);
+check(
+  'a removed member loses access immediately',
+  (await as(B, `select count(*)::int n from public.expenses where household_id = '${hA}'`)).rows[0].n === 0,
+);
+check(
+  'their own household is untouched',
+  (await as(B, `select count(*)::int n from public.categories where household_id = '${hB}'`)).rows[0].n ===
+    10,
+);
+
 await db.exec(`set role anon; select set_config('request.jwt.claim.sub','',false);`);
 let anonBlocked = true;
-for (const table of ['expenses', 'payment_methods', 'recurring_expenses']) {
+for (const table of [
+  'expenses',
+  'payment_methods',
+  'recurring_expenses',
+  'households',
+  'household_members',
+  'household_invites',
+]) {
   try {
     await db.query(`select * from public.${table}`);
     anonBlocked = false;
@@ -252,3 +399,59 @@ for (const table of ['expenses', 'payment_methods', 'recurring_expenses']) {
 }
 await db.exec(`reset role;`);
 check('anonymous visitor is denied access', anonBlocked);
+
+// ---------- Upgrading an existing database ----------
+// Apply migrations up to 0004, add data the old way, then apply 0005 and check nothing is lost.
+{
+  const old = new PGlite();
+  await old.exec(`
+    create role anon; create role authenticated;
+    create schema auth;
+    create table auth.users (id uuid primary key, email text);
+    create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    grant usage on schema auth, public to anon, authenticated;
+    grant execute on function auth.uid() to anon, authenticated;
+  `);
+  const files = readdirSync(migrationsDir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+  const before = files.filter((f) => f < '0005');
+  const after = files.filter((f) => f >= '0005');
+  for (const f of before) await old.exec(readFileSync(new URL(f, migrationsDir), 'utf8'));
+  const X = '44444444-4444-4444-4444-444444444444';
+  await old.exec(`insert into auth.users values ('${X}', 'x@x.com');`);
+  const asX = async (sql) => {
+    await old.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${X}',false);`);
+    try {
+      return await old.query(sql);
+    } finally {
+      await old.exec('reset role;');
+    }
+  };
+  const cat = (await asX(`select id from public.categories limit 1`)).rows[0].id;
+  await asX(
+    `insert into public.expenses (amount, category_id, note) values (12, '${cat}', 'before upgrade')`,
+  );
+  await asX(`insert into public.budgets (category_id, month, amount) values ('${cat}', '2026-12-01', 100)`);
+  await asX(`insert into public.payment_methods (name) values ('Old card')`);
+  for (const f of after) await old.exec(readFileSync(new URL(f, migrationsDir), 'utf8'));
+  const xh = (await asX(`select public.default_household_id() as h`)).rows[0].h;
+  const counts = (
+    await asX(`select
+      (select count(*) from public.expenses where household_id = '${xh}')::int e,
+      (select count(*) from public.categories where household_id = '${xh}')::int c,
+      (select count(*) from public.budgets where household_id = '${xh}')::int b,
+      (select count(*) from public.payment_methods where household_id = '${xh}')::int p`)
+  ).rows[0];
+  check(
+    'upgrade: existing users get a household and keep all their data',
+    xh && counts.e === 1 && counts.c === 10 && counts.b === 1 && counts.p === 1,
+  );
+  await asX(`insert into public.expenses (amount, note) values (3, 'after upgrade')`);
+  check(
+    'upgrade: new rows go into their household automatically',
+    (await asX(`select household_id from public.expenses where note = 'after upgrade'`)).rows[0]
+      .household_id === xh,
+  );
+}

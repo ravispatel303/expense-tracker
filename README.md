@@ -28,10 +28,11 @@ A simple, modern expense-tracking dashboard with a soft pastel design. Works on 
 - **CSV import:** upload a bank or card export (Chase, Amex and most banks), match columns, preview with suggested categories, skip payments/refunds and expenses you already have, tag every row with a card
 - **Reports & exports:** pick a month, year, custom dates or a card; download a spreadsheet-safe CSV (opens in Excel/Sheets) or print / save a PDF report with totals by category, month and card plus every expense
 - **Recurring expenses & bill reminders:** weekly, monthly or yearly items that are added automatically when due (rent, subscriptions) or remind you (bills you pay yourself) with Mark paid / Skip; upcoming bills on the dashboard and a reminder bell
+- **Shared household:** invite your partner or family with a one-time link (expires in 7 days, optionally locked to their email); everyone shares the same expenses, budgets, categories, cards and recurring bills, each expense shows who added it, and you can switch between households
 - **Month navigation:** browse any month; the selected month is kept in the URL
 - **Accounts:** email sign-up with confirmation, display name, sign out
 - **Design:** pastel light and dark themes, responsive layout with a sidebar on desktop and a bottom bar with a quick-add button on mobile, accessible dialogs, keyboard focus and screen-reader labels
-- **Security:** Row-Level Security so each user only sees their own data, verified by automated database tests
+- **Security:** Row-Level Security so only members of a household can see or change its data, verified by automated database tests (including invites, removed members and upgrading an existing database)
 
 ## Project structure
 

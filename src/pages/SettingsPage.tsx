@@ -1,6 +1,7 @@
 import { LogOut, Moon, Sun } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { displayNameOf, useAuth } from '../auth/useAuth';
+import { HouseholdCard } from '../components/household/HouseholdCard';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
@@ -55,6 +56,8 @@ export function SettingsPage() {
           </Button>
         </form>
       </Card>
+
+      <HouseholdCard />
 
       <Card>
         <h2 className="font-semibold">Appearance</h2>

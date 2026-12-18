@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { displayNameOf, useAuth } from '../auth/useAuth';
+import { useHousehold } from '../household/useHousehold';
 import { cn } from '../lib/cn';
 import { useExpenseDialog } from './expenses/useExpenseDialog';
 import { Logo } from './Logo';
@@ -57,6 +58,7 @@ function MobileLink({ item }: { item: NavItem }) {
 export function AppShell() {
   const { user, signOut } = useAuth();
   const dialog = useExpenseDialog();
+  const { households, current, switchTo } = useHousehold();
   const byPath = (path: string) => nav.find((n) => n.to === path)!;
   const [dashboard, expenses, budgets, categories, cards, settings] = [
     '/',
@@ -74,7 +76,23 @@ export function AppShell() {
         <div className="px-2">
           <Logo />
         </div>
-        <Button className="mt-8" onClick={() => dialog.open()}>
+        {households.length > 1 && (
+          <label className="mt-6 block px-1">
+            <span className="text-text-muted text-xs font-medium">Household</span>
+            <select
+              value={current.id}
+              onChange={(e) => switchTo(e.target.value)}
+              className="border-border bg-surface mt-1 w-full rounded-xl border px-3 py-2 text-sm font-semibold"
+            >
+              {households.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <Button className={households.length > 1 ? 'mt-4' : 'mt-8'} onClick={() => dialog.open()}>
           <Plus className="size-4" />
           Add expense
         </Button>
