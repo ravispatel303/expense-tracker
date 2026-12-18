@@ -1,4 +1,4 @@
-import { CalendarDays, Plus, Receipt, Search, Upload, X } from 'lucide-react';
+import { CalendarDays, Download, Plus, Receipt, Search, Upload, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ExpenseRow } from '../components/expenses/ExpenseRow';
@@ -109,13 +109,22 @@ export function ExpensesPage() {
         <div>
           <div className="flex items-center justify-between gap-3">
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Expenses</h1>
-            <Link
-              to="/import"
-              className="border-border bg-surface hover:bg-surface-muted inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition"
-            >
-              <Upload className="size-4" />
-              Import CSV
-            </Link>
+            <div className="flex gap-2">
+              <Link
+                to="/import"
+                className="border-border bg-surface hover:bg-surface-muted inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition"
+              >
+                <Upload className="size-4" />
+                Import CSV
+              </Link>
+              <Link
+                to="/reports"
+                className="border-border bg-surface hover:bg-surface-muted inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition"
+              >
+                <Download className="size-4" />
+                Export
+              </Link>
+            </div>
           </div>
           <div className="mt-3">
             {period ? (

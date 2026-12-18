@@ -108,3 +108,28 @@ body {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+/* Printing (Reports -> Print or save as PDF): always light, no page background. */
+@media print {
+  :root,
+  .dark {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-muted: #f3f0fb;
+    --border: #dcd7ea;
+    --text: #1d1b2b;
+    --text-muted: #55526b;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color-scheme: light;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  @page {
+    margin: 14mm;
+  }
+}
