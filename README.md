@@ -27,6 +27,7 @@ A simple, modern expense-tracking dashboard with a soft pastel design. Works on 
 - **Cards & accounts:** record how each expense was paid (credit or debit card, cash, bank transfer, Zelle/Venmo); credit card **statement cycles** show the current and last statement totals and link to their expenses; only a nickname and optionally the last 4 digits are stored, never full card numbers
 - **CSV import:** upload a bank or card export (Chase, Amex and most banks), match columns, preview with suggested categories, skip payments/refunds and expenses you already have, tag every row with a card
 - **Reports & exports:** pick a month, year, custom dates or a card; download a spreadsheet-safe CSV (opens in Excel/Sheets) or print / save a PDF report with totals by category, month and card plus every expense
+- **Recurring expenses & bill reminders:** weekly, monthly or yearly items that are added automatically when due (rent, subscriptions) or remind you (bills you pay yourself) with Mark paid / Skip; upcoming bills on the dashboard and a reminder bell
 - **Month navigation:** browse any month; the selected month is kept in the URL
 - **Accounts:** email sign-up with confirmation, display name, sign out
 - **Design:** pastel light and dark themes, responsive layout with a sidebar on desktop and a bottom bar with a quick-add button on mobile, accessible dialogs, keyboard focus and screen-reader labels
@@ -80,7 +81,7 @@ Without a `.env` file the app still runs and shows a setup notice on the login p
 ### 1. Set up Supabase (one time)
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor → New query** and run each file in `supabase/migrations/` **in order** (`0001_…`, `0002_…`, `0003_…`): paste its contents and click **Run**.
+2. Open **SQL Editor → New query** and run each file in `supabase/migrations/` **in order** (`0001_…` through the highest number): paste its contents and click **Run**.
 3. Open **Authentication → URL Configuration** and set **Site URL** to your Vercel URL (e.g. `https://expense-tracker-xyz.vercel.app`) so confirmation emails link back to your app.
 4. Copy the **Project URL** and **anon public key** from **Project Settings → API**.
 

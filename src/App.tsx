@@ -16,6 +16,7 @@ const CategoriesPage = lazy(() =>
 );
 const ImportPage = lazy(() => import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })));
 const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+const RecurringPage = lazy(() => import('./pages/RecurringPage').then((m) => ({ default: m.RecurringPage })));
 const CardsPage = lazy(() => import('./pages/CardsPage').then((m) => ({ default: m.CardsPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="expenses" element={<ExpensesPage />} />
           <Route path="budgets" element={<BudgetsPage />} />
           <Route path="categories" element={<CategoriesPage />} />
+          <Route path="recurring" element={<RecurringPage />} />
           <Route path="cards" element={<CardsPage />} />
           <Route path="import" element={<ImportPage />} />
           <Route path="reports" element={<ReportsPage />} />

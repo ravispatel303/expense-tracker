@@ -1,5 +1,6 @@
 import {
   CreditCard,
+  Repeat,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -15,6 +16,7 @@ import { displayNameOf, useAuth } from '../auth/useAuth';
 import { cn } from '../lib/cn';
 import { useExpenseDialog } from './expenses/useExpenseDialog';
 import { Logo } from './Logo';
+import { ReminderBell } from './recurring/ReminderBell';
 import { ThemeToggle } from './ThemeToggle';
 import { Button } from './ui/Button';
 
@@ -27,6 +29,7 @@ interface NavItem {
 const nav: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/expenses', label: 'Expenses', icon: Receipt },
+  { to: '/recurring', label: 'Recurring', icon: Repeat },
   { to: '/budgets', label: 'Budgets', icon: PiggyBank },
   { to: '/categories', label: 'Categories', icon: Tags },
   { to: '/cards', label: 'Cards', icon: CreditCard },
@@ -54,7 +57,15 @@ function MobileLink({ item }: { item: NavItem }) {
 export function AppShell() {
   const { user, signOut } = useAuth();
   const dialog = useExpenseDialog();
-  const [dashboard, expenses, budgets, categories, cards, , settings] = nav;
+  const byPath = (path: string) => nav.find((n) => n.to === path)!;
+  const [dashboard, expenses, budgets, categories, cards, settings] = [
+    '/',
+    '/expenses',
+    '/budgets',
+    '/categories',
+    '/cards',
+    '/settings',
+  ].map(byPath);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr] print:block">
@@ -98,6 +109,7 @@ export function AppShell() {
             <Logo />
           </div>
           <div className="flex items-center gap-1">
+            <ReminderBell />
             <ThemeToggle />
             <NavLink
               to={cards.to}

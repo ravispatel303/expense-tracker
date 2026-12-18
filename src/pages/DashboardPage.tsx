@@ -1,3 +1,4 @@
+import { UpcomingBills } from '../components/dashboard/UpcomingBills';
 import { totalsByMethod } from '../lib/statements';
 import { usePaymentMethods } from '../hooks/queries';
 import { PaymentMethodBreakdown } from '../components/charts/PaymentMethodBreakdown';
@@ -284,6 +285,7 @@ function MonthDashboard() {
         </Card>
 
         <div className="flex flex-col gap-4">
+          <UpcomingBills />
           <Card>
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">Budgets</h2>

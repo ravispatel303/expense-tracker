@@ -13,6 +13,8 @@ export interface Expense {
   id: string;
   category_id: string | null;
   payment_method_id: string | null;
+  /** Set when the expense was created from a recurring expense. */
+  recurring_id?: string | null;
   amount: number;
   currency: string;
   /** Local calendar date, "YYYY-MM-DD". */
@@ -72,3 +74,26 @@ export interface PaymentMethodInput {
   color: CategoryColor;
   statement_day: number | null;
 }
+
+export const FREQUENCIES = ['weekly', 'monthly', 'yearly'] as const;
+export type Frequency = (typeof FREQUENCIES)[number];
+
+export interface RecurringExpense {
+  id: string;
+  note: string;
+  amount: number;
+  category_id: string | null;
+  payment_method_id: string | null;
+  frequency: Frequency;
+  /** First due date; later dates are calculated from it. */
+  start_date: string;
+  end_date: string | null;
+  next_index: number;
+  next_date: string;
+  /** true: added automatically when due. false: reminder only. */
+  auto_add: boolean;
+  remind_days: number;
+  created_at: string;
+}
+
+export type RecurringInput = Omit<RecurringExpense, 'id' | 'created_at'>;

@@ -6,6 +6,8 @@ import type {
   ExpenseInput,
   PaymentMethod,
   PaymentMethodInput,
+  RecurringExpense,
+  RecurringInput,
 } from '../types';
 import { supabase } from './supabase';
 
@@ -28,7 +30,8 @@ function check<T>(result: { data: T | null; error: { message: string } | null })
 const toExpense = (row: Expense): Expense => ({ ...row, amount: Number(row.amount) });
 const toBudget = (row: Budget): Budget => ({ ...row, amount: Number(row.amount) });
 
-const EXPENSE_COLUMNS = 'id, category_id, payment_method_id, amount, currency, spent_on, note, created_at';
+const EXPENSE_COLUMNS =
+  'id, category_id, payment_method_id, recurring_id, amount, currency, spent_on, note, created_at';
 
 // ---------- Categories ----------
 
@@ -110,6 +113,38 @@ export async function updateExpense(id: string, input: ExpenseInput): Promise<Ex
 
 export async function deleteExpense(id: string): Promise<void> {
   check(await db().from('expenses').delete().eq('id', id));
+}
+
+// ---------- Recurring expenses ----------
+
+const RECURRING_COLUMNS =
+  'id, note, amount, category_id, payment_method_id, frequency, start_date, end_date, next_index, next_date, auto_add, remind_days, created_at';
+const toRecurring = (row: RecurringExpense): RecurringExpense => ({ ...row, amount: Number(row.amount) });
+
+export async function listRecurring(): Promise<RecurringExpense[]> {
+  const rows: RecurringExpense[] = check(
+    await db().from('recurring_expenses').select(RECURRING_COLUMNS).order('next_date'),
+  );
+  return rows.map(toRecurring);
+}
+
+export async function saveRecurring(id: string | undefined, input: RecurringInput): Promise<void> {
+  if (id) check(await db().from('recurring_expenses').update(input).eq('id', id));
+  else check(await db().from('recurring_expenses').insert(input));
+}
+
+export async function deleteRecurring(id: string): Promise<void> {
+  check(await db().from('recurring_expenses').delete().eq('id', id));
+}
+
+/** Add every automatic recurring expense that is due by `today` (local date). Returns how many were added. */
+export async function processDueRecurring(today: string): Promise<number> {
+  return check(await db().rpc('process_due_recurring', { today })) as number;
+}
+
+/** Move a recurring item to its next due date; with `paidOn`, also record the expense. */
+export async function advanceRecurring(id: string, paidOn: string | null): Promise<void> {
+  check(await db().rpc('advance_recurring', { rid: id, paid_on: paidOn }));
 }
 
 // ---------- Budgets ----------
