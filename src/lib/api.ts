@@ -89,6 +89,19 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
   return toExpense(check(await db().from('expenses').insert(input).select(EXPENSE_COLUMNS).single()));
 }
 
+/** Insert many expenses at once (CSV import), in chunks to keep each request small. */
+export async function createExpenses(inputs: ExpenseInput[]): Promise<number> {
+  const CHUNK = 500;
+  for (let i = 0; i < inputs.length; i += CHUNK) {
+    check(
+      await db()
+        .from('expenses')
+        .insert(inputs.slice(i, i + CHUNK)),
+    );
+  }
+  return inputs.length;
+}
+
 export async function updateExpense(id: string, input: ExpenseInput): Promise<Expense> {
   return toExpense(
     check(await db().from('expenses').update(input).eq('id', id).select(EXPENSE_COLUMNS).single()),

@@ -81,6 +81,14 @@ export function useSaveExpense() {
   });
 }
 
+export function useImportExpenses() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: api.createExpenses,
+    onSuccess: () => invalidate('expenses'),
+  });
+}
+
 export function useDeleteExpense() {
   const invalidate = useInvalidate();
   return useMutation({
