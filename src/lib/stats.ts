@@ -357,3 +357,18 @@ export function biggestOneOffs(expenses: Expense[], limit: number): Expense[] {
     .sort((a, b) => b.amount - a.amount || b.spent_on.localeCompare(a.spent_on))
     .slice(0, limit);
 }
+
+/** Spending per calendar month for any date range (e.g. a report spanning two years), oldest first. */
+export function totalsByMonthKey(expenses: Expense[]): { key: string; total: number; count: number }[] {
+  const map = new Map<string, { cents: number; count: number }>();
+  for (const e of expenses) {
+    const key = e.spent_on.slice(0, 7);
+    const m = map.get(key) ?? { cents: 0, count: 0 };
+    m.cents += Math.round(e.amount * 100);
+    m.count += 1;
+    map.set(key, m);
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, m]) => ({ key, total: m.cents / 100, count: m.count }));
+}

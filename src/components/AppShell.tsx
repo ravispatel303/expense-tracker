@@ -1,5 +1,6 @@
 import {
   CreditCard,
+  FileText,
   LayoutDashboard,
   LogOut,
   PiggyBank,
@@ -29,6 +30,7 @@ const nav: NavItem[] = [
   { to: '/budgets', label: 'Budgets', icon: PiggyBank },
   { to: '/categories', label: 'Categories', icon: Tags },
   { to: '/cards', label: 'Cards', icon: CreditCard },
+  { to: '/reports', label: 'Reports', icon: FileText },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -52,12 +54,12 @@ function MobileLink({ item }: { item: NavItem }) {
 export function AppShell() {
   const { user, signOut } = useAuth();
   const dialog = useExpenseDialog();
-  const [dashboard, expenses, budgets, categories, cards, settings] = nav;
+  const [dashboard, expenses, budgets, categories, cards, , settings] = nav;
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr] print:block">
       {/* Sidebar (desktop) */}
-      <aside className="border-border bg-surface sticky top-0 hidden h-dvh flex-col border-r px-4 py-6 lg:flex">
+      <aside className="border-border bg-surface sticky top-0 hidden h-dvh flex-col border-r px-4 py-6 lg:flex print:hidden">
         <div className="px-2">
           <Logo />
         </div>
@@ -91,7 +93,7 @@ export function AppShell() {
 
       <div className="flex min-h-dvh flex-col pb-24 lg:pb-0">
         {/* Top bar */}
-        <header className="border-border bg-bg/80 sticky top-0 z-10 flex items-center justify-between border-b px-5 py-3 backdrop-blur lg:justify-end lg:px-8">
+        <header className="border-border bg-bg/80 sticky top-0 z-10 flex items-center justify-between border-b px-5 py-3 backdrop-blur lg:justify-end lg:px-8 print:hidden">
           <div className="lg:hidden">
             <Logo />
           </div>
@@ -122,7 +124,7 @@ export function AppShell() {
       {/* Bottom nav (mobile) with a centred add button */}
       <nav
         aria-label="Main"
-        className="border-border bg-surface/95 fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 items-center border-t px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden"
+        className="border-border bg-surface/95 fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 items-center border-t px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden print:hidden"
       >
         <MobileLink item={dashboard} />
         <MobileLink item={expenses} />
