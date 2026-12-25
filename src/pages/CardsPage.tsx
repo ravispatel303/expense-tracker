@@ -298,7 +298,7 @@ export function CardsPage() {
       <ConfirmDialog
         open={open && confirmDelete}
         title={`Delete "${editing?.name}"?`}
-        message='Its expenses are kept; their "Paid with" will be cleared.'
+        message='Its expenses are kept; their "Paid with" will be cleared, and rules for this card only are removed.'
         busy={remove.isPending}
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(false)}

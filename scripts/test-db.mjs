@@ -380,6 +380,92 @@ check(
     10,
 );
 
+// ---------- Category rules ----------
+const catOf = async (u, h, name) =>
+  (await as(u, `select id from public.categories where household_id = '${h}' and name = '${name}'`)).rows[0]
+    .id;
+const groceries = await catOf(A, hA, 'Groceries');
+const transport = await catOf(A, hA, 'Transport');
+const ruleId = (
+  await as(
+    A,
+    `insert into public.category_rules (pattern, category_id) values ('COSTCO WHSE', '${groceries}') returning id`,
+  )
+).rows[0].id;
+check('a member can add a rule to their household', Boolean(ruleId));
+
+blocked = false;
+try {
+  await as(
+    A,
+    `insert into public.category_rules (pattern, category_id) values ('COSTCO WHSE', '${transport}')`,
+  );
+} catch {
+  blocked = true;
+}
+check('only one "any card" rule per name', blocked);
+
+blocked = false;
+try {
+  await as(A, `insert into public.category_rules (pattern, category_id) values ('costco', '${groceries}')`);
+} catch {
+  blocked = true;
+}
+check('rule names must be upper-case', blocked);
+
+const otherCat = await catOf(B, hB, 'Groceries');
+blocked = false;
+try {
+  await as(
+    A,
+    `insert into public.category_rules (household_id, pattern, category_id) values ('${hA}', 'TARGET', '${otherCat}')`,
+  );
+} catch {
+  blocked = true;
+}
+check("a rule cannot use another household's category", blocked);
+check(
+  "non-members cannot see a household's rules",
+  (await as(C, `select * from public.category_rules where household_id = '${hA}'`)).rows.length === 0,
+);
+
+await as(
+  A,
+  `insert into public.expenses (amount, note) values
+  (212.45, 'COSTCO WHSE #0423 SAN JOSE CA'),
+  (95.10, 'Costco Whse*1187 Fremont'),
+  (58.20, 'COSTCO GAS #0423'),
+  (40, 'XCOSTCO WHSE lookalike')`,
+);
+await as(
+  A,
+  `insert into public.expenses (amount, note, category_id) values (12, 'COSTCO WHSE snack', '${transport}')`,
+);
+const applied = (await as(A, `select public.apply_category_rule('${ruleId}') as n`)).rows[0].n;
+check('applying a rule fills in matching uncategorised expenses only', applied === 2);
+check(
+  'it leaves expenses that already have a category alone',
+  (await as(A, `select category_id from public.expenses where note = 'COSTCO WHSE snack'`)).rows[0]
+    .category_id === transport,
+);
+check(
+  'with overwrite it changes those too',
+  (await as(A, `select public.apply_category_rule('${ruleId}', true) as n`)).rows[0].n === 1,
+);
+blocked = false;
+try {
+  await as(C, `select public.apply_category_rule('${ruleId}')`);
+} catch {
+  blocked = true;
+}
+check("a non-member cannot apply someone else's rule", blocked);
+
+await as(A, `delete from public.categories where id = '${groceries}'`);
+check(
+  'deleting a category deletes its rules',
+  (await as(A, `select count(*)::int n from public.category_rules where id = '${ruleId}'`)).rows[0].n === 0,
+);
+
 await db.exec(`set role anon; select set_config('request.jwt.claim.sub','',false);`);
 let anonBlocked = true;
 for (const table of [
@@ -389,6 +475,7 @@ for (const table of [
   'households',
   'household_members',
   'household_invites',
+  'category_rules',
 ]) {
   try {
     await db.query(`select * from public.${table}`);

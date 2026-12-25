@@ -133,3 +133,21 @@ export interface InviteInfo {
   member_count: number;
   expires_at: string;
 }
+
+// ---------- Category rules ----------
+
+export interface CategoryRule {
+  id: string;
+  /** Upper-case merchant name, e.g. "COSTCO GAS". */
+  pattern: string;
+  category_id: string;
+  /** Null: any card. */
+  payment_method_id: string | null;
+  created_at: string;
+}
+
+export interface CategoryRuleInput {
+  pattern: string;
+  category_id: string;
+  payment_method_id: string | null;
+}
