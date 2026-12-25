@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from '../lib/api';
 import { addMonths, monthRange, toISODate } from '../lib/dates';
-import type { CategoryInput, ExpenseInput, PaymentMethodInput, RecurringInput } from '../types';
+import type {
+  CategoryInput,
+  CategoryRuleInput,
+  ExpenseInput,
+  PaymentMethodInput,
+  RecurringInput,
+} from '../types';
 
 export const keys = {
   categories: ['categories'] as const,
@@ -110,8 +116,8 @@ export function useDeleteCategory() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: api.deleteCategory,
-    // Deleting a category uncategorizes expenses and removes its budgets.
-    onSuccess: () => invalidate('categories', 'expenses', 'budgets'),
+    // Deleting a category uncategorizes expenses and removes its budgets and rules.
+    onSuccess: () => invalidate('categories', 'expenses', 'budgets', 'category-rules'),
   });
 }
 
@@ -128,8 +134,8 @@ export function useDeletePaymentMethod() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: api.deletePaymentMethod,
-    // Deleting a card clears "Paid with" on its expenses.
-    onSuccess: () => invalidate('payment-methods', 'expenses'),
+    // Deleting a card clears "Paid with" on its expenses and removes its card-only rules.
+    onSuccess: () => invalidate('payment-methods', 'expenses', 'category-rules'),
   });
 }
 
@@ -189,5 +195,44 @@ export function useDeleteBudget() {
   return useMutation({
     mutationFn: api.deleteBudget,
     onSuccess: () => invalidate('budgets'),
+  });
+}
+
+// ---------- Category rules ----------
+
+export function useCategoryRules() {
+  return useQuery({ queryKey: ['category-rules'], queryFn: api.listCategoryRules });
+}
+
+export function useSaveCategoryRule() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: CategoryRuleInput }) => api.saveCategoryRule(id, input),
+    onSuccess: () => invalidate('category-rules'),
+  });
+}
+
+export function useUpsertCategoryRules() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: api.upsertCategoryRules,
+    onSuccess: () => invalidate('category-rules'),
+  });
+}
+
+export function useDeleteCategoryRule() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: api.deleteCategoryRule,
+    onSuccess: () => invalidate('category-rules'),
+  });
+}
+
+export function useApplyCategoryRule() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, overwrite }: { id: string; overwrite: boolean }) =>
+      api.applyCategoryRule(id, overwrite),
+    onSuccess: (changed) => (changed > 0 ? invalidate('expenses') : undefined),
   });
 }

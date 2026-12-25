@@ -1,6 +1,7 @@
 import { Pencil, Plus, Tags } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { RulesCard } from '../components/rules/RulesCard';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
@@ -234,6 +235,8 @@ export function CategoriesPage() {
         </ul>
       )}
 
+      <RulesCard />
+
       <Modal open={open && !confirmDelete} onClose={close} title={editing ? 'Edit category' : 'Add category'}>
         <CategoryForm
           key={formKey}
@@ -248,7 +251,7 @@ export function CategoriesPage() {
       <ConfirmDialog
         open={open && confirmDelete}
         title={`Delete "${editing?.name}"?`}
-        message="Its expenses will be kept as Uncategorized, and any budgets for it will be removed."
+        message="Its expenses will be kept as Uncategorized, and any budgets and rules for it will be removed."
         busy={remove.isPending}
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(false)}

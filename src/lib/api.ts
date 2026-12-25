@@ -2,6 +2,8 @@ import type {
   Budget,
   Category,
   CategoryInput,
+  CategoryRule,
+  CategoryRuleInput,
   Expense,
   ExpenseInput,
   PaymentMethod,
@@ -315,4 +317,47 @@ export async function inviteInfo(token: string): Promise<InviteInfo | null> {
 /** Join the household behind an invite link. Returns its id. */
 export async function acceptInvite(token: string): Promise<string> {
   return check(await db().rpc('accept_household_invite', { invite_token: token })) as string;
+}
+
+// ---------- Category rules ----------
+
+const RULE_COLUMNS = 'id, pattern, category_id, payment_method_id, created_at';
+
+export async function listCategoryRules(): Promise<CategoryRule[]> {
+  return check(
+    await db().from('category_rules').select(RULE_COLUMNS).eq('household_id', hid()).order('pattern'),
+  );
+}
+
+export async function saveCategoryRule(id: string | undefined, input: CategoryRuleInput): Promise<void> {
+  if (id) check(await db().from('category_rules').update(input).eq('id', id));
+  else
+    check(
+      await db()
+        .from('category_rules')
+        .insert({ ...input, household_id: hid() }),
+    );
+}
+
+/** Create rules, or update the category of ones with the same name and card. */
+export async function upsertCategoryRules(inputs: CategoryRuleInput[]): Promise<void> {
+  if (inputs.length === 0) return;
+  const household_id = hid();
+  check(
+    await db()
+      .from('category_rules')
+      .upsert(
+        inputs.map((input) => ({ ...input, household_id })),
+        { onConflict: 'household_id,pattern,payment_method_id' },
+      ),
+  );
+}
+
+export async function deleteCategoryRule(id: string): Promise<void> {
+  check(await db().from('category_rules').delete().eq('id', id));
+}
+
+/** Set the rule's category on matching past expenses. Returns how many changed. */
+export async function applyCategoryRule(id: string, overwrite: boolean): Promise<number> {
+  return check(await db().rpc('apply_category_rule', { rule_id: id, overwrite })) as number;
 }
